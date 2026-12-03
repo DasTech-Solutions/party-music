@@ -1,0 +1,83 @@
+<resources>
+    <string name="app_name">SyncParty</string>
+    <string name="app_tagline">One Music. Multiple Phones. One Party.</string>
+
+    <!-- Navigation -->
+    <string name="nav_home">Home</string>
+    <string name="nav_library">Library</string>
+    <string name="nav_party">Party</string>
+    <string name="nav_settings">Settings</string>
+    <string name="cd_back">Navigate back</string>
+    <string name="cd_close">Close</string>
+
+    <!-- Onboarding -->
+    <string name="onboarding_skip">Skip</string>
+    <string name="onboarding_next">Next</string>
+    <string name="onboarding_get_started">Start SyncParty</string>
+    <string name="onboarding_title_1">Turn Every Phone Into One Speaker</string>
+    <string name="onboarding_desc_1">Host a local party room and stream music from your device to nearby friends in real time.</string>
+    <string name="onboarding_title_2">100% Offline Over Local Wi-Fi</string>
+    <string name="onboarding_desc_2">No cloud servers, no login, and no internet needed. Connect via Hotspot or local Wi-Fi with a QR scan.</string>
+    <string name="onboarding_title_3">Precision Clock Synchronization</string>
+    <string name="onboarding_desc_3">Host-managed playback timeline with automatic clock offset estimation and continuous drift correction.</string>
+
+    <!-- Home -->
+    <string name="home_offline_badge">OFFLINE PARTY MODE</string>
+    <string name="home_create_party">Create Party</string>
+    <string name="home_create_party_sub">Host &amp; stream local music</string>
+    <string name="home_join_party">Join Party</string>
+    <string name="home_join_party_sub">Scan QR or enter 6-digit code</string>
+    <string name="home_active_session">Active Session</string>
+    <string name="home_quick_actions">Studio Tools</string>
+    <string name="home_music_library">Music Library</string>
+    <string name="home_playlists">Playlists</string>
+    <string name="home_hotspot_setup">Hotspot Setup</string>
+    <string name="home_diagnostics">Sync Diagnostics</string>
+    <string name="home_online_music">Online Music</string>
+    <string name="home_online_music_sub">Licensed online hub &amp; network check</string>
+    <string name="home_recent_tracks">Recent Local Tracks</string>
+    <string name="home_no_recent_tracks">Import MP3, AAC, M4A or WAV tracks from your phone to start your party.</string>
+
+    <!-- Party & Network -->
+    <string name="party_create_title">Create Party Room</string>
+    <string name="party_join_title">Join Party Room</string>
+    <string name="party_room_code">Room Code</string>
+    <string name="party_room_name">Party Name</string>
+    <string name="party_host_ip">Host IP Address</string>
+    <string name="party_require_approval">Require Host Approval</string>
+    <string name="party_start_server">Launch Local Party Server</string>
+    <string name="party_close_room">Close Party Room</string>
+    <string name="party_leave_room">Leave Party</string>
+    <string name="party_scan_qr">Scan Party QR Code</string>
+    <string name="party_show_qr">Party QR &amp; Invite</string>
+    <string name="party_connected_devices">Connected Devices</string>
+    <string name="party_discovered_rooms">Nearby Local Parties</string>
+
+    <!-- Player -->
+    <string name="player_host_title">Host Console</string>
+    <string name="player_listener_title">Listener Sync</string>
+    <string name="player_personal_volume">Personal Speaker Volume</string>
+    <string name="player_host_volume">Host Master Volume</string>
+    <string name="player_resync">Force Re-Sync</string>
+
+    <!-- Library -->
+    <string name="library_title">Local Music Library</string>
+    <string name="library_import_audio">Add Audio Files</string>
+    <string name="library_scan_device">Scan Device Audio</string>
+    <string name="library_search_hint">Search songs, artists, albums…</string>
+
+    <!-- Settings & Legal -->
+    <string name="settings_title">Settings</string>
+    <string name="about_title">About SyncParty</string>
+    <string name="privacy_title">Privacy Policy</string>
+    <string name="diagnostics_title">Sync &amp; Network Diagnostics</string>
+    <string name="hotspot_title">Hotspot &amp; Local Network</string>
+    <string name="online_title">Online Music Hub</string>
+
+    <!-- Errors -->
+    <string name="error_hotspot_disabled">Hotspot is not enabled or unavailable on this device.</string>
+    <string name="error_wifi_unavailable">Wi-Fi connection unavailable. Connect to the Host network first.</string>
+    <string name="error_room_code_invalid">Please enter a valid 6-digit Room Code.</string>
+    <string name="error_host_unavailable">Host unreachable. Verify both devices share the same Wi-Fi or Hotspot.</string>
+    <string name="error_permission_required">Required permission was not granted.</string>
+</resources>
