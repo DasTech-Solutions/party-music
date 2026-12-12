@@ -25,6 +25,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.core.common.DiagnosticLogger
@@ -35,6 +36,7 @@ import com.example.core.model.SyncDiagnostics
 import com.example.ui.components.StatusPill
 import com.example.ui.components.StudioCard
 import com.example.ui.components.SyncTopBar
+import com.example.ui.theme.LocalSyncPartyDimens
 import com.example.ui.theme.SyncError
 import com.example.ui.theme.SyncSuccess
 import com.example.ui.theme.SyncWarning
@@ -47,6 +49,7 @@ fun ConnectionDiagnosticsScreen(
     onBack: () -> Unit,
     onClearLogs: () -> Unit
 ) {
+    val dimens = LocalSyncPartyDimens.current
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -70,58 +73,64 @@ fun ConnectionDiagnosticsScreen(
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
-                .widthIn(max = 720.dp),
-            contentPadding = PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+                .widthIn(max = dimens.contentMaxWidth),
+            contentPadding = PaddingValues(dimens.screenPadding),
+            verticalArrangement = Arrangement.spacedBy(dimens.sectionSpacing)
         ) {
             item {
                 StudioCard(modifier = Modifier.fillMaxWidth()) {
                     Column(
-                        modifier = Modifier.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                        modifier = Modifier.padding(dimens.cardPadding),
+                        verticalArrangement = Arrangement.spacedBy(dimens.itemSpacing)
                     ) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text("Clock & Synchronization Telemetry", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                            Text(
+                                text = "Clock & Sync Telemetry",
+                                style = MaterialTheme.typography.titleSmall,
+                                modifier = Modifier.weight(1f),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
                             StatusPill(text = diagnostics.role.name, dotColor = MaterialTheme.colorScheme.secondary)
                         }
 
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween
+                            horizontalArrangement = Arrangement.spacedBy(dimens.itemSpacing)
                         ) {
-                            DiagMetric("Host Pos", FormatUtils.formatDuration(diagnostics.hostPlaybackPositionMs))
-                            DiagMetric("Client Pos", FormatUtils.formatDuration(diagnostics.clientPlaybackPositionMs))
-                            DiagMetric("Sync Error", "${diagnostics.estimatedSyncErrorMs} ms")
+                            DiagMetric("Host Pos", FormatUtils.formatDuration(diagnostics.hostPlaybackPositionMs), Modifier.weight(1f))
+                            DiagMetric("Client Pos", FormatUtils.formatDuration(diagnostics.clientPlaybackPositionMs), Modifier.weight(1f))
+                            DiagMetric("Sync Error", "${diagnostics.estimatedSyncErrorMs} ms", Modifier.weight(1f))
                         }
 
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween
+                            horizontalArrangement = Arrangement.spacedBy(dimens.itemSpacing)
                         ) {
-                            DiagMetric("Clock Offset", "${diagnostics.clockOffsetMs} ms")
-                            DiagMetric("Network RTT", "${diagnostics.networkLatencyRttMs} ms")
-                            DiagMetric("Jitter", "${diagnostics.jitterMs} ms")
+                            DiagMetric("Clock Offset", "${diagnostics.clockOffsetMs} ms", Modifier.weight(1f))
+                            DiagMetric("Network RTT", "${diagnostics.networkLatencyRttMs} ms", Modifier.weight(1f))
+                            DiagMetric("Jitter", "${diagnostics.jitterMs} ms", Modifier.weight(1f))
                         }
 
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween
+                            horizontalArrangement = Arrangement.spacedBy(dimens.itemSpacing)
                         ) {
-                            DiagMetric("Buffer Level", "${diagnostics.bufferLevelPercent}%")
-                            DiagMetric("Drift Fixes", "${diagnostics.driftCorrectionsApplied}")
-                            DiagMetric("LAN Stream", "${diagnostics.activeStreamBitrateKbps} kbps")
+                            DiagMetric("Buffer", "${diagnostics.bufferLevelPercent}%", Modifier.weight(1f))
+                            DiagMetric("Drift Fixes", "${diagnostics.driftCorrectionsApplied}", Modifier.weight(1f))
+                            DiagMetric("LAN Rate", "${diagnostics.activeStreamBitrateKbps} kbps", Modifier.weight(1f))
                         }
 
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween
+                            horizontalArrangement = Arrangement.spacedBy(dimens.itemSpacing)
                         ) {
-                            DiagMetric("Packets Sent", "${diagnostics.packetsSent}")
-                            DiagMetric("Packets Recv", "${diagnostics.packetsReceived}")
-                            DiagMetric("App Memory", "${networkHealth.heapUsedMb}/${networkHealth.heapMaxMb} MB")
+                            DiagMetric("Pkts Sent", "${diagnostics.packetsSent}", Modifier.weight(1f))
+                            DiagMetric("Pkts Recv", "${diagnostics.packetsReceived}", Modifier.weight(1f))
+                            DiagMetric("Memory", "${networkHealth.heapUsedMb}/${networkHealth.heapMaxMb} MB", Modifier.weight(1f))
                         }
                     }
                 }
@@ -130,7 +139,7 @@ fun ConnectionDiagnosticsScreen(
             item {
                 Text(
                     text = "Developer Event Log (${logs.size})",
-                    style = MaterialTheme.typography.titleMedium,
+                    style = MaterialTheme.typography.titleSmall,
                     color = MaterialTheme.colorScheme.onBackground
                 )
             }
@@ -142,7 +151,7 @@ fun ConnectionDiagnosticsScreen(
                             text = "No events logged yet. Create or join a party to observe real-time socket, streaming, and clock sync telemetry.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(16.dp)
+                            modifier = Modifier.padding(dimens.cardPadding)
                         )
                     }
                 }
@@ -158,7 +167,7 @@ fun ConnectionDiagnosticsScreen(
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(
-                            modifier = Modifier.padding(12.dp),
+                            modifier = Modifier.padding(dimens.cardPadding),
                             verticalArrangement = Arrangement.spacedBy(2.dp)
                         ) {
                             Row(
@@ -168,7 +177,10 @@ fun ConnectionDiagnosticsScreen(
                                 Text(
                                     text = "[${entry.level}] ${entry.tag}",
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = levelColor
+                                    color = levelColor,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f)
                                 )
                                 Text(
                                     text = DiagnosticLogger.formatTimestamp(entry.timestampMs),
@@ -186,15 +198,27 @@ fun ConnectionDiagnosticsScreen(
                 }
             }
 
-            item { Spacer(modifier = Modifier.height(60.dp)) }
+            item { Spacer(modifier = Modifier.height(dimens.bottomListSpacer)) }
         }
     }
 }
 
 @Composable
-private fun DiagMetric(label: String, value: String) {
-    Column {
-        Text(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(value, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurface)
+private fun DiagMetric(label: String, value: String, modifier: Modifier = Modifier) {
+    Column(modifier = modifier) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+        Text(
+            text = value,
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onSurface,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
     }
 }

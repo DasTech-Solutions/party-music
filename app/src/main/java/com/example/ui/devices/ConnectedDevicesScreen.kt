@@ -34,6 +34,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.core.model.ConnectedDevice
@@ -44,6 +45,7 @@ import com.example.core.model.PartyRoom
 import com.example.ui.components.StatusPill
 import com.example.ui.components.StudioCard
 import com.example.ui.components.SyncTopBar
+import com.example.ui.theme.LocalSyncPartyDimens
 import com.example.ui.theme.SyncError
 import com.example.ui.theme.SyncSuccess
 import com.example.ui.theme.SyncWarning
@@ -58,6 +60,7 @@ fun ConnectedDevicesScreen(
     onRemoveDevice: (String) -> Unit,
     onOpenQrCode: () -> Unit
 ) {
+    val dimens = LocalSyncPartyDimens.current
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -80,9 +83,9 @@ fun ConnectedDevicesScreen(
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
-                .widthIn(max = 680.dp),
-            contentPadding = PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+                .widthIn(max = dimens.contentMaxWidth),
+            contentPadding = PaddingValues(dimens.screenPadding),
+            verticalArrangement = Arrangement.spacedBy(dimens.sectionSpacing)
         ) {
             // Dynamic Network Capacity & Health Card (No artificial fixed limit)
             item {
@@ -97,23 +100,30 @@ fun ConnectedDevicesScreen(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(
-                        modifier = Modifier.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                        modifier = Modifier.padding(dimens.cardPadding),
+                        verticalArrangement = Arrangement.spacedBy(dimens.itemSpacing)
                     ) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text("Dynamic Host Capacity", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                            Text(
+                                text = "Dynamic Host Capacity",
+                                style = MaterialTheme.typography.titleSmall,
+                                modifier = Modifier.weight(1f),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
                             StatusPill(text = networkHealth.loadLevel.label, dotColor = loadColor)
                         }
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween
+                            horizontalArrangement = Arrangement.spacedBy(dimens.itemSpacing)
                         ) {
-                            MetricMini("Active Phones", "${networkHealth.activeClientCount}")
-                            MetricMini("LAN Throughput", "${networkHealth.estimatedBandwidthKbps} kbps")
-                            MetricMini("App Heap", "${networkHealth.heapUsedMb}/${networkHealth.heapMaxMb} MB")
+                            MetricMini("Active Phones", "${networkHealth.activeClientCount}", Modifier.weight(1f))
+                            MetricMini("LAN Rate", "${networkHealth.estimatedBandwidthKbps} kbps", Modifier.weight(1f))
+                            MetricMini("App Heap", "${networkHealth.heapUsedMb}/${networkHealth.heapMaxMb} MB", Modifier.weight(1f))
                         }
                         val heapFraction = (networkHealth.heapUsedMb.toFloat() / networkHealth.heapMaxMb.coerceAtLeast(1).toFloat()).coerceIn(0f, 1f)
                         LinearProgressIndicator(
@@ -123,8 +133,8 @@ fun ConnectedDevicesScreen(
                         )
                         if (!networkHealth.capacityWarning.isNullOrBlank()) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Icon(Icons.Rounded.WarningAmber, contentDescription = null, tint = loadColor, modifier = Modifier.size(18.dp))
-                                Spacer(modifier = Modifier.width(8.dp))
+                                Icon(Icons.Rounded.WarningAmber, contentDescription = null, tint = loadColor, modifier = Modifier.size(dimens.iconSize))
+                                Spacer(modifier = Modifier.width(6.dp))
                                 Text(
                                     text = networkHealth.capacityWarning,
                                     style = MaterialTheme.typography.bodySmall,
@@ -148,16 +158,16 @@ fun ConnectedDevicesScreen(
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(24.dp),
+                                .padding(dimens.cardPadding + 6.dp),
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
                             Icon(
                                 imageVector = Icons.Rounded.PhoneAndroid,
                                 contentDescription = null,
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(38.dp)
+                                modifier = Modifier.size(34.dp)
                             )
-                            Spacer(modifier = Modifier.height(10.dp))
+                            Spacer(modifier = Modifier.height(dimens.itemSpacing))
                             Text(
                                 text = "No listeners connected yet",
                                 style = MaterialTheme.typography.titleMedium
@@ -169,9 +179,13 @@ fun ConnectedDevicesScreen(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                             if (activeHostRoom != null) {
-                                Spacer(modifier = Modifier.height(14.dp))
-                                Button(onClick = onOpenQrCode, shape = RoundedCornerShape(12.dp)) {
-                                    Text("Show Invite QR")
+                                Spacer(modifier = Modifier.height(dimens.sectionSpacing))
+                                Button(
+                                    onClick = onOpenQrCode,
+                                    shape = RoundedCornerShape(dimens.buttonCornerRadius),
+                                    modifier = Modifier.height(dimens.buttonHeight)
+                                ) {
+                                    Text("Show Invite QR", maxLines = 1, softWrap = false)
                                 }
                             }
                         }
@@ -184,20 +198,23 @@ fun ConnectedDevicesScreen(
                             .fillMaxWidth()
                             .testTag("connected_device_${device.deviceId}")
                     ) {
-                        Column(modifier = Modifier.padding(14.dp)) {
+                        Column(modifier = Modifier.padding(dimens.cardPadding)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Icon(
                                     imageVector = Icons.Rounded.PhoneAndroid,
                                     contentDescription = null,
-                                    tint = if (device.approvalStatus == DeviceApprovalStatus.APPROVED) SyncSuccess else SyncWarning
+                                    tint = if (device.approvalStatus == DeviceApprovalStatus.APPROVED) SyncSuccess else SyncWarning,
+                                    modifier = Modifier.size(dimens.iconSize + 2.dp)
                                 )
-                                Spacer(modifier = Modifier.width(10.dp))
+                                Spacer(modifier = Modifier.width(8.dp))
                                 Column(modifier = Modifier.weight(1f)) {
-                                    Text(device.deviceName, style = MaterialTheme.typography.titleMedium)
+                                    Text(device.deviceName, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                     Text(
-                                        text = "${device.ipAddress} • RTT ${device.rttMs}ms • Buffer ${device.bufferPercent}% • Drift ${device.driftMs}ms",
-                                        style = MaterialTheme.typography.labelMedium,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        text = "${device.ipAddress} • RTT ${device.rttMs}ms • Buf ${device.bufferPercent}% • Drift ${device.driftMs}ms",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
                                     )
                                 }
                                 if (device.approvalStatus == DeviceApprovalStatus.APPROVED) {
@@ -215,27 +232,31 @@ fun ConnectedDevicesScreen(
                             }
 
                             if (device.approvalStatus == DeviceApprovalStatus.PENDING) {
-                                Spacer(modifier = Modifier.height(10.dp))
-                                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                Spacer(modifier = Modifier.height(dimens.itemSpacing))
+                                Row(horizontalArrangement = Arrangement.spacedBy(dimens.itemSpacing)) {
                                     Button(
                                         onClick = { onApproveDevice(device.deviceId) },
+                                        contentPadding = PaddingValues(horizontal = 8.dp),
                                         modifier = Modifier
                                             .weight(1f)
+                                            .height(dimens.buttonHeight)
                                             .testTag("approve_device_${device.deviceId}"),
-                                        shape = RoundedCornerShape(10.dp)
+                                        shape = RoundedCornerShape(dimens.buttonCornerRadius)
                                     ) {
                                         Icon(Icons.Rounded.CheckCircle, contentDescription = null, modifier = Modifier.size(16.dp))
-                                        Spacer(modifier = Modifier.width(6.dp))
-                                        Text("Approve")
+                                        Spacer(modifier = Modifier.width(5.dp))
+                                        Text("Approve", maxLines = 1, softWrap = false)
                                     }
                                     OutlinedButton(
                                         onClick = { onRemoveDevice(device.deviceId) },
+                                        contentPadding = PaddingValues(horizontal = 8.dp),
                                         modifier = Modifier
                                             .weight(1f)
+                                            .height(dimens.buttonHeight)
                                             .testTag("reject_device_${device.deviceId}"),
-                                        shape = RoundedCornerShape(10.dp)
+                                        shape = RoundedCornerShape(dimens.buttonCornerRadius)
                                     ) {
-                                        Text("Reject", color = SyncError)
+                                        Text("Reject", color = SyncError, maxLines = 1, softWrap = false)
                                     }
                                 }
                             }
@@ -243,14 +264,28 @@ fun ConnectedDevicesScreen(
                     }
                 }
             }
+
+            item { Spacer(modifier = Modifier.height(dimens.bottomListSpacer)) }
         }
     }
 }
 
 @Composable
-private fun MetricMini(label: String, value: String) {
-    Column {
-        Text(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(value, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
+private fun MetricMini(label: String, value: String, modifier: Modifier = Modifier) {
+    Column(modifier = modifier) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+        Text(
+            text = value,
+            style = MaterialTheme.typography.titleSmall,
+            color = MaterialTheme.colorScheme.onSurface,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
     }
 }

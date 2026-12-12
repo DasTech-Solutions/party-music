@@ -45,13 +45,25 @@
     <string name="party_room_name">Party Name</string>
     <string name="party_host_ip">Host IP Address</string>
     <string name="party_require_approval">Require Host Approval</string>
-    <string name="party_start_server">Launch Local Party Server</string>
+    <string name="party_start_server">Launch Party Room</string>
     <string name="party_close_room">Close Party Room</string>
     <string name="party_leave_room">Leave Party</string>
-    <string name="party_scan_qr">Scan Party QR Code</string>
+    <string name="party_scan_qr">Quick Scan (1-Tap Connect)</string>
+    <string name="party_quick_scan_button">Quick Scan</string>
     <string name="party_show_qr">Party QR &amp; Invite</string>
     <string name="party_connected_devices">Connected Devices</string>
     <string name="party_discovered_rooms">Nearby Local Parties</string>
+    <string name="party_wifi_direct_title">Wi-Fi Direct Peers</string>
+    <string name="party_wifi_direct_sub">Discover &amp; connect nearby phones with no Wi-Fi router</string>
+    <string name="party_wifi_direct_scan">Scan P2P Peers</string>
+    <string name="party_wifi_direct_stop_scan">Stop Scan</string>
+    <string name="party_wifi_direct_start_group">Start Wi-Fi Direct Group</string>
+    <string name="party_wifi_direct_stop_group">Stop P2P Group</string>
+    <string name="quickshare_controls_title">QuickShare Radio Controls</string>
+    <string name="quickshare_wifi_panel">Wi-Fi Panel</string>
+    <string name="quickshare_bluetooth">Bluetooth</string>
+    <string name="quickshare_hotspot_trigger">1-Click Hotspot</string>
+    <string name="quickshare_tether_settings">Tether Settings</string>
 
     <!-- Player -->
     <string name="player_host_title">Host Console</string>
@@ -59,6 +71,7 @@
     <string name="player_personal_volume">Personal Speaker Volume</string>
     <string name="player_host_volume">Host Master Volume</string>
     <string name="player_resync">Force Re-Sync</string>
+    <string name="host_radio_music_list">Live Radio List</string>
 
     <!-- Library -->
     <string name="library_title">Local Music Library</string>
@@ -72,7 +85,7 @@
     <string name="privacy_title">Privacy Policy</string>
     <string name="diagnostics_title">Sync &amp; Network Diagnostics</string>
     <string name="hotspot_title">Hotspot &amp; Local Network</string>
-    <string name="online_title">Online Music Hub</string>
+    <string name="online_title">Live Online Radio</string>
 
     <!-- Errors -->
     <string name="error_hotspot_disabled">Hotspot is not enabled or unavailable on this device.</string>

@@ -23,8 +23,10 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.SpeakerGroup
@@ -55,6 +57,7 @@ import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.ui.components.AnimatedSoundWave
 import com.example.ui.components.StatusPill
+import com.example.ui.theme.LocalSyncPartyDimens
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -64,6 +67,7 @@ fun SplashScreen(
     onNavigateToOnboarding: () -> Unit,
     onNavigateToHome: () -> Unit
 ) {
+    val dimens = LocalSyncPartyDimens.current
     val scale = remember { Animatable(0.84f) }
     val alpha = remember { Animatable(0f) }
 
@@ -95,38 +99,40 @@ fun SplashScreen(
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
             modifier = Modifier
+                .widthIn(max = dimens.contentMaxWidth)
                 .scale(scale.value)
                 .alpha(alpha.value)
-                .padding(horizontal = 32.dp)
+                .padding(horizontal = dimens.screenPadding * 2)
         ) {
             Image(
                 painter = painterResource(id = R.drawable.syncparty_icon_fg_1796228542852),
                 contentDescription = stringResource(R.string.app_name),
                 contentScale = ContentScale.Crop,
                 modifier = Modifier
-                    .size(116.dp)
-                    .clip(RoundedCornerShape(28.dp))
+                    .size(dimens.splashIconSize)
+                    .clip(RoundedCornerShape(dimens.cardCornerRadius + 6.dp))
             )
-            Spacer(modifier = Modifier.height(22.dp))
+            Spacer(modifier = Modifier.height(dimens.sectionSpacing + 6.dp))
             Text(
                 text = stringResource(R.string.app_name),
                 style = MaterialTheme.typography.displayLarge,
-                color = MaterialTheme.colorScheme.onBackground
+                color = MaterialTheme.colorScheme.onBackground,
+                textAlign = TextAlign.Center
             )
-            Spacer(modifier = Modifier.height(6.dp))
+            Spacer(modifier = Modifier.height(4.dp))
             Text(
                 text = stringResource(R.string.app_tagline),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center
             )
-            Spacer(modifier = Modifier.height(28.dp))
+            Spacer(modifier = Modifier.height(dimens.sectionSpacing + 10.dp))
             AnimatedSoundWave(
                 isPlaying = true,
                 barCount = 20,
                 modifier = Modifier
-                    .width(180.dp)
-                    .height(34.dp)
+                    .width(156.dp)
+                    .height(dimens.waveHeight)
             )
         }
     }
@@ -166,6 +172,7 @@ fun OnboardingScreen(
         )
     }
 
+    val dimens = LocalSyncPartyDimens.current
     val pagerState = rememberPagerState(pageCount = { pages.size })
     val scope = rememberCoroutineScope()
 
@@ -180,8 +187,8 @@ fun OnboardingScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .widthIn(max = 600.dp)
-                .padding(horizontal = 24.dp, vertical = 16.dp)
+                .widthIn(max = dimens.contentMaxWidth)
+                .padding(horizontal = dimens.screenPadding, vertical = dimens.itemSpacing)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -208,15 +215,16 @@ fun OnboardingScreen(
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(vertical = 12.dp),
+                        .verticalScroll(rememberScrollState())
+                        .padding(vertical = 4.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center
                 ) {
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(210.dp)
-                            .clip(RoundedCornerShape(28.dp)),
+                            .height(dimens.onboardingHeroHeight)
+                            .clip(RoundedCornerShape(dimens.cardCornerRadius)),
                         contentAlignment = Alignment.Center
                     ) {
                         Image(
@@ -239,7 +247,7 @@ fun OnboardingScreen(
                         )
                         Box(
                             modifier = Modifier
-                                .size(82.dp)
+                                .size(64.dp)
                                 .clip(CircleShape)
                                 .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.9f)),
                             contentAlignment = Alignment.Center
@@ -248,27 +256,27 @@ fun OnboardingScreen(
                                 imageVector = page.icon,
                                 contentDescription = null,
                                 tint = MaterialTheme.colorScheme.onPrimary,
-                                modifier = Modifier.size(42.dp)
+                                modifier = Modifier.size(32.dp)
                             )
                         }
                     }
 
-                    Spacer(modifier = Modifier.height(28.dp))
+                    Spacer(modifier = Modifier.height(dimens.sectionSpacing + 8.dp))
                     StatusPill(
                         text = page.badge,
                         dotColor = MaterialTheme.colorScheme.secondary
                     )
-                    Spacer(modifier = Modifier.height(16.dp))
+                    Spacer(modifier = Modifier.height(dimens.sectionSpacing))
                     Text(
                         text = stringResource(page.titleRes),
-                        style = MaterialTheme.typography.displayMedium,
+                        style = MaterialTheme.typography.headlineLarge,
                         color = MaterialTheme.colorScheme.onBackground,
                         textAlign = TextAlign.Center
                     )
-                    Spacer(modifier = Modifier.height(12.dp))
+                    Spacer(modifier = Modifier.height(dimens.itemSpacing))
                     Text(
                         text = stringResource(page.descRes),
-                        style = MaterialTheme.typography.bodyLarge,
+                        style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         textAlign = TextAlign.Center
                     )
@@ -278,7 +286,7 @@ fun OnboardingScreen(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(vertical = 18.dp),
+                    .padding(vertical = dimens.sectionSpacing),
                 horizontalArrangement = Arrangement.Center
             ) {
                 repeat(pages.size) { index ->
@@ -286,8 +294,8 @@ fun OnboardingScreen(
                     Box(
                         modifier = Modifier
                             .padding(horizontal = 4.dp)
-                            .height(8.dp)
-                            .width(if (active) 28.dp else 8.dp)
+                            .height(7.dp)
+                            .width(if (active) 24.dp else 7.dp)
                             .clip(CircleShape)
                             .background(
                                 if (active) MaterialTheme.colorScheme.primary
@@ -310,9 +318,9 @@ fun OnboardingScreen(
                 },
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(54.dp)
+                    .height(dimens.buttonHeight)
                     .testTag("onboarding_primary_button"),
-                shape = RoundedCornerShape(16.dp),
+                shape = RoundedCornerShape(dimens.buttonCornerRadius),
                 colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
             ) {
                 Text(

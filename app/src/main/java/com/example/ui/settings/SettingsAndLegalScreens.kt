@@ -12,7 +12,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CleaningServices
@@ -38,7 +41,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.example.BuildConfig
 import com.example.R
 import com.example.core.common.FormatUtils
 import com.example.core.model.AppSettings
@@ -48,6 +53,7 @@ import com.example.core.model.ThemeMode
 import com.example.network.hotspot.HotspotState
 import com.example.ui.components.StudioCard
 import com.example.ui.components.SyncTopBar
+import com.example.ui.theme.LocalSyncPartyDimens
 
 @Composable
 fun SettingsScreen(
@@ -69,6 +75,7 @@ fun SettingsScreen(
     onOpenPrivacyPolicy: () -> Unit,
     onOpenAbout: () -> Unit
 ) {
+    val dimens = LocalSyncPartyDimens.current
     var draftDeviceName by remember(settings.deviceName) { mutableStateOf(settings.deviceName) }
 
     LaunchedEffect(Unit) {
@@ -90,21 +97,21 @@ fun SettingsScreen(
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
-                .widthIn(max = 700.dp),
-            contentPadding = PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+                .widthIn(max = dimens.contentMaxWidth),
+            contentPadding = PaddingValues(dimens.screenPadding),
+            verticalArrangement = Arrangement.spacedBy(dimens.sectionSpacing)
         ) {
             // Device Identity
             item {
                 StudioCard(modifier = Modifier.fillMaxWidth()) {
                     Column(
-                        modifier = Modifier.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                        modifier = Modifier.padding(dimens.cardPadding),
+                        verticalArrangement = Arrangement.spacedBy(dimens.itemSpacing)
                     ) {
-                        Text("Device Name", style = MaterialTheme.typography.titleMedium)
+                        Text("Device Name", style = MaterialTheme.typography.titleSmall)
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            horizontalArrangement = Arrangement.spacedBy(dimens.itemSpacing)
                         ) {
                             OutlinedTextField(
                                 value = draftDeviceName,
@@ -116,10 +123,13 @@ fun SettingsScreen(
                             )
                             Button(
                                 onClick = { onUpdateDeviceName(draftDeviceName) },
-                                shape = RoundedCornerShape(12.dp),
-                                modifier = Modifier.testTag("settings_save_device_name_btn")
+                                contentPadding = PaddingValues(horizontal = 12.dp),
+                                shape = RoundedCornerShape(dimens.buttonCornerRadius),
+                                modifier = Modifier
+                                    .height(dimens.buttonHeight)
+                                    .testTag("settings_save_device_name_btn")
                             ) {
-                                Text("Save")
+                                Text("Save", maxLines = 1, softWrap = false)
                             }
                         }
                     }
@@ -130,16 +140,16 @@ fun SettingsScreen(
             item {
                 StudioCard(modifier = Modifier.fillMaxWidth()) {
                     Column(
-                        modifier = Modifier.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                        modifier = Modifier.padding(dimens.cardPadding),
+                        verticalArrangement = Arrangement.spacedBy(dimens.itemSpacing)
                     ) {
-                        Text("App Theme", style = MaterialTheme.typography.titleMedium)
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            ThemeMode.entries.forEach { mode ->
+                        Text("App Theme", style = MaterialTheme.typography.titleSmall)
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            items(ThemeMode.entries) { mode ->
                                 FilterChip(
                                     selected = settings.themeMode == mode,
                                     onClick = { onUpdateTheme(mode) },
-                                    label = { Text(mode.label) },
+                                    label = { Text(mode.label, maxLines = 1, softWrap = false) },
                                     modifier = Modifier.testTag("theme_chip_${mode.name.lowercase()}")
                                 )
                             }
@@ -152,16 +162,16 @@ fun SettingsScreen(
             item {
                 StudioCard(modifier = Modifier.fillMaxWidth()) {
                     Column(
-                        modifier = Modifier.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                        modifier = Modifier.padding(dimens.cardPadding),
+                        verticalArrangement = Arrangement.spacedBy(dimens.itemSpacing)
                     ) {
-                        Text("Audio Quality Profile", style = MaterialTheme.typography.titleMedium)
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            AudioQuality.entries.forEach { q ->
+                        Text("Audio Quality Profile", style = MaterialTheme.typography.titleSmall)
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            items(AudioQuality.entries) { q ->
                                 FilterChip(
                                     selected = settings.audioQuality == q,
                                     onClick = { onUpdateAudioQuality(q) },
-                                    label = { Text(q.label) }
+                                    label = { Text(q.label, maxLines = 1, softWrap = false) }
                                 )
                             }
                         }
@@ -171,7 +181,7 @@ fun SettingsScreen(
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
 
-                        Spacer(modifier = Modifier.height(6.dp))
+                        Spacer(modifier = Modifier.height(2.dp))
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween
@@ -194,29 +204,37 @@ fun SettingsScreen(
             item {
                 StudioCard(modifier = Modifier.fillMaxWidth()) {
                     Column(
-                        modifier = Modifier.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                        modifier = Modifier.padding(dimens.cardPadding),
+                        verticalArrangement = Arrangement.spacedBy(dimens.itemSpacing)
                     ) {
-                        Text("Preferred Connection Method", style = MaterialTheme.typography.titleMedium)
-                        ConnectionMethod.entries.forEach { method ->
-                            FilterChip(
-                                selected = settings.preferredConnectionMethod == method,
-                                onClick = { onUpdateConnectionMethod(method) },
-                                label = { Text(method.label) }
-                            )
+                        Text("Preferred Connection Method", style = MaterialTheme.typography.titleSmall)
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            items(ConnectionMethod.entries) { method ->
+                                FilterChip(
+                                    selected = settings.preferredConnectionMethod == method,
+                                    onClick = { onUpdateConnectionMethod(method) },
+                                    label = { Text(method.label, maxLines = 1, softWrap = false) }
+                                )
+                            }
                         }
                         Text(
                             text = "Current Local IP: ${hotspotState.localNetwork.ipAddress} (${hotspotState.localNetwork.interfaceName})",
                             style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.secondary
+                            color = MaterialTheme.colorScheme.secondary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                         OutlinedButton(
                             onClick = onOpenHotspotSetup,
-                            shape = RoundedCornerShape(12.dp)
+                            contentPadding = PaddingValues(horizontal = 10.dp),
+                            shape = RoundedCornerShape(dimens.buttonCornerRadius),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(dimens.buttonHeight)
                         ) {
-                            Icon(Icons.Rounded.WifiTethering, contentDescription = null)
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text("Open Hotspot Information & Setup")
+                            Icon(Icons.Rounded.WifiTethering, contentDescription = null, modifier = Modifier.size(dimens.iconSize))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("Hotspot Information & Setup", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
                         }
                     }
                 }
@@ -226,8 +244,8 @@ fun SettingsScreen(
             item {
                 StudioCard(modifier = Modifier.fillMaxWidth()) {
                     Column(
-                        modifier = Modifier.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                        modifier = Modifier.padding(dimens.cardPadding),
+                        verticalArrangement = Arrangement.spacedBy(dimens.itemSpacing)
                     ) {
                         SettingSwitchRow(
                             title = "Auto Reconnect",
@@ -258,8 +276,8 @@ fun SettingsScreen(
             item {
                 StudioCard(modifier = Modifier.fillMaxWidth()) {
                     Column(
-                        modifier = Modifier.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                        modifier = Modifier.padding(dimens.cardPadding),
+                        verticalArrangement = Arrangement.spacedBy(dimens.itemSpacing)
                     ) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -275,47 +293,54 @@ fun SettingsScreen(
                             }
                             OutlinedButton(
                                 onClick = onClearCache,
-                                shape = RoundedCornerShape(12.dp),
-                                modifier = Modifier.testTag("settings_clear_cache_btn")
+                                contentPadding = PaddingValues(horizontal = 10.dp),
+                                shape = RoundedCornerShape(dimens.buttonCornerRadius),
+                                modifier = Modifier
+                                    .height(dimens.buttonHeight)
+                                    .testTag("settings_clear_cache_btn")
                             ) {
-                                Icon(Icons.Rounded.CleaningServices, contentDescription = null)
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text("Clear Cache")
+                                Icon(Icons.Rounded.CleaningServices, contentDescription = null, modifier = Modifier.size(dimens.iconSize))
+                                Spacer(modifier = Modifier.width(5.dp))
+                                Text("Clear Cache", maxLines = 1, softWrap = false)
                             }
                         }
 
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            horizontalArrangement = Arrangement.spacedBy(dimens.itemSpacing)
                         ) {
                             OutlinedButton(
                                 onClick = onOpenPrivacyPolicy,
+                                contentPadding = PaddingValues(horizontal = 8.dp),
                                 modifier = Modifier
                                     .weight(1f)
+                                    .height(dimens.buttonHeight)
                                     .testTag("settings_privacy_btn"),
-                                shape = RoundedCornerShape(12.dp)
+                                shape = RoundedCornerShape(dimens.buttonCornerRadius)
                             ) {
-                                Icon(Icons.Rounded.PrivacyTip, contentDescription = null)
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text("Privacy Policy")
+                                Icon(Icons.Rounded.PrivacyTip, contentDescription = null, modifier = Modifier.size(dimens.iconSize))
+                                Spacer(modifier = Modifier.width(5.dp))
+                                Text("Privacy Policy", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
                             }
                             OutlinedButton(
                                 onClick = onOpenAbout,
+                                contentPadding = PaddingValues(horizontal = 8.dp),
                                 modifier = Modifier
                                     .weight(1f)
+                                    .height(dimens.buttonHeight)
                                     .testTag("settings_about_btn"),
-                                shape = RoundedCornerShape(12.dp)
+                                shape = RoundedCornerShape(dimens.buttonCornerRadius)
                             ) {
-                                Icon(Icons.Rounded.Info, contentDescription = null)
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text("About")
+                                Icon(Icons.Rounded.Info, contentDescription = null, modifier = Modifier.size(dimens.iconSize))
+                                Spacer(modifier = Modifier.width(5.dp))
+                                Text("About", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
                             }
                         }
                     }
                 }
             }
 
-            item { Spacer(modifier = Modifier.height(72.dp)) }
+            item { Spacer(modifier = Modifier.height(dimens.bottomListSpacer)) }
         }
     }
 }
@@ -336,6 +361,7 @@ private fun SettingSwitchRow(
             Text(title, style = MaterialTheme.typography.titleSmall)
             Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
+        Spacer(modifier = Modifier.width(8.dp))
         Switch(
             checked = checked,
             onCheckedChange = onCheckedChange,
@@ -346,6 +372,7 @@ private fun SettingSwitchRow(
 
 @Composable
 fun AboutSyncPartyScreen(onBack: () -> Unit) {
+    val dimens = LocalSyncPartyDimens.current
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -354,24 +381,24 @@ fun AboutSyncPartyScreen(onBack: () -> Unit) {
     ) {
         SyncTopBar(
             title = stringResource(R.string.about_title),
-            subtitle = "Version 1.0 • Offline-First Multi-Phone Speaker System",
+            subtitle = "Version ${BuildConfig.VERSION_NAME} • Offline-First Multi-Phone Speaker System",
             onBack = onBack
         )
 
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
-                .widthIn(max = 680.dp),
-            contentPadding = PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+                .widthIn(max = dimens.contentMaxWidth),
+            contentPadding = PaddingValues(dimens.screenPadding),
+            verticalArrangement = Arrangement.spacedBy(dimens.sectionSpacing)
         ) {
             item {
                 StudioCard(modifier = Modifier.fillMaxWidth()) {
                     Column(
-                        modifier = Modifier.padding(18.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                        modifier = Modifier.padding(dimens.cardPadding),
+                        verticalArrangement = Arrangement.spacedBy(dimens.itemSpacing)
                     ) {
-                        Text("SyncParty", style = MaterialTheme.typography.headlineLarge)
+                        Text("SyncParty", style = MaterialTheme.typography.headlineMedium)
                         Text(
                             text = stringResource(R.string.app_tagline),
                             style = MaterialTheme.typography.titleSmall,
@@ -379,7 +406,7 @@ fun AboutSyncPartyScreen(onBack: () -> Unit) {
                         )
                         Text(
                             text = "SyncParty turns nearby Android smartphones into a coordinated wireless speaker system over your local Wi-Fi or Hotspot without cloud servers, accounts, or internet requirements.",
-                            style = MaterialTheme.typography.bodyMedium,
+                            style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
@@ -388,10 +415,10 @@ fun AboutSyncPartyScreen(onBack: () -> Unit) {
             item {
                 StudioCard(modifier = Modifier.fillMaxWidth()) {
                     Column(
-                        modifier = Modifier.padding(18.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                        modifier = Modifier.padding(dimens.cardPadding),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        Text("Technical Architecture", style = MaterialTheme.typography.titleMedium)
+                        Text("Technical Architecture", style = MaterialTheme.typography.titleSmall)
                         Text("• Transport: Local TCP Control + HTTP Range LAN Audio Passthrough + UDP Monotonic Clock Sync", style = MaterialTheme.typography.bodySmall)
                         Text("• Playback Engine: AndroidX Media3 ExoPlayer with scheduled future starts and adaptive drift correction", style = MaterialTheme.typography.bodySmall)
                         Text("• Scaling: Dynamic client tracking with real-time bandwidth, RTT, and heap pressure monitoring", style = MaterialTheme.typography.bodySmall)
@@ -399,12 +426,14 @@ fun AboutSyncPartyScreen(onBack: () -> Unit) {
                     }
                 }
             }
+            item { Spacer(modifier = Modifier.height(dimens.bottomListSpacer)) }
         }
     }
 }
 
 @Composable
 fun PrivacyPolicyScreen(onBack: () -> Unit) {
+    val dimens = LocalSyncPartyDimens.current
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -420,20 +449,20 @@ fun PrivacyPolicyScreen(onBack: () -> Unit) {
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
-                .widthIn(max = 680.dp),
-            contentPadding = PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+                .widthIn(max = dimens.contentMaxWidth),
+            contentPadding = PaddingValues(dimens.screenPadding),
+            verticalArrangement = Arrangement.spacedBy(dimens.sectionSpacing)
         ) {
             item {
                 StudioCard(modifier = Modifier.fillMaxWidth()) {
                     Column(
-                        modifier = Modifier.padding(18.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                        modifier = Modifier.padding(dimens.cardPadding),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        Text("1. Offline Party Mode (Local Only)", style = MaterialTheme.typography.titleMedium)
+                        Text("1. Offline Party Mode (Local Only)", style = MaterialTheme.typography.titleSmall)
                         Text(
                             text = "Offline Party Mode operates strictly inside your local Wi-Fi or Hotspot network. No accounts, logins, analytics, advertisements, or external cloud servers are used. Local music files selected by the Host are streamed exclusively to authenticated phones on your local network and are never uploaded externally.",
-                            style = MaterialTheme.typography.bodyMedium,
+                            style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
@@ -442,13 +471,13 @@ fun PrivacyPolicyScreen(onBack: () -> Unit) {
             item {
                 StudioCard(modifier = Modifier.fillMaxWidth()) {
                     Column(
-                        modifier = Modifier.padding(18.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                        modifier = Modifier.padding(dimens.cardPadding),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        Text("2. Permissions & Temporary Credentials", style = MaterialTheme.typography.titleMedium)
+                        Text("2. Permissions & Temporary Credentials", style = MaterialTheme.typography.titleSmall)
                         Text(
                             text = "• Camera: Used strictly for scanning SyncParty Room QR codes.\n• Nearby Wi-Fi / Local Network: Used to detect local IP interfaces, run Local-Only Hotspot, and discover nearby party rooms.\n• Storage Access Framework / Media Audio: Used solely to read audio tracks you explicitly choose.\n• Session tokens and 6-digit room codes are generated randomly in memory and cleared when a party closes.",
-                            style = MaterialTheme.typography.bodyMedium,
+                            style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
@@ -457,18 +486,19 @@ fun PrivacyPolicyScreen(onBack: () -> Unit) {
             item {
                 StudioCard(modifier = Modifier.fillMaxWidth()) {
                     Column(
-                        modifier = Modifier.padding(18.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                        modifier = Modifier.padding(dimens.cardPadding),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        Text("3. Separate Online Music Mode & Advertising", style = MaterialTheme.typography.titleMedium)
+                        Text("3. Separate Online Music Mode & Advertising", style = MaterialTheme.typography.titleSmall)
                         Text(
-                            text = "Online Music Mode is an optional, strictly isolated module that only activates when Internet is available and you choose to open it. Advertising containers (such as Google AdMob test slots) are disabled completely during Offline Party Mode and never interrupt active synchronized playback.",
-                            style = MaterialTheme.typography.bodyMedium,
+                            text = "Online Music Mode is an optional, strictly isolated module that only activates when Internet is available. Google AdMob advertising is strictly disabled during Offline Party Mode and never interrupts active synchronized playback.",
+                            style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                 }
             }
+            item { Spacer(modifier = Modifier.height(dimens.bottomListSpacer)) }
         }
     }
 }

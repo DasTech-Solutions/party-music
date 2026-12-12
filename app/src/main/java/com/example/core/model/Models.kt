@@ -19,6 +19,7 @@ enum class AudioQuality(val label: String, val targetBitrateKbps: Int, val descr
 }
 
 enum class ConnectionMethod(val label: String) {
+    WIFI_DIRECT("Wi-Fi Direct (P2P)"),
     LOCAL_HOTSPOT("Local-Only Hotspot"),
     MANUAL_HOTSPOT("Manual System Hotspot"),
     LOCAL_WIFI("Shared Local Wi-Fi")
@@ -69,12 +70,14 @@ data class PartyRoom(
     val roomName: String,
     val hostName: String,
     val hostIp: String,
+    val secondaryHostIp: String = "",
     val controlPort: Int,
     val streamPort: Int,
     val udpSyncPort: Int,
     val sessionToken: String,
     val hotspotSsid: String = "",
     val hotspotPassword: String = "",
+    val hotspotSecurityType: String = "wpa2",
     val requireApproval: Boolean = false,
     val createdAtMs: Long = System.currentTimeMillis()
 )
@@ -172,10 +175,53 @@ data class AppSettings(
 data class QrJoinPayload(
     val roomCode: String,
     val hostIp: String,
+    val secondaryHostIp: String = "",
     val controlPort: Int,
     val streamPort: Int,
     val udpSyncPort: Int,
     val sessionToken: String,
     val ssid: String = "",
+    val passphrase: String = "",
+    val securityType: String = "wpa2",
     val roomName: String = ""
 )
+
+enum class WifiDirectPeerStatus(val label: String) {
+    AVAILABLE("Available"),
+    INVITED("Invited"),
+    CONNECTED("Connected"),
+    FAILED("Failed"),
+    UNAVAILABLE("Unavailable")
+}
+
+data class WifiDirectPeer(
+    val deviceAddress: String,
+    val deviceName: String,
+    val status: WifiDirectPeerStatus = WifiDirectPeerStatus.AVAILABLE,
+    val isGroupOwner: Boolean = false,
+    val primaryDeviceType: String = "",
+    val partyRoomCode: String? = null,
+    val partyRoomName: String? = null,
+    val partyHostName: String? = null,
+    val controlPort: Int? = null
+) {
+    val isSyncPartyHost: Boolean
+        get() = !partyRoomCode.isNullOrBlank()
+}
+
+data class WifiDirectState(
+    val isSupported: Boolean = true,
+    val isP2pEnabled: Boolean = false,
+    val isDiscovering: Boolean = false,
+    val isAdvertisingService: Boolean = false,
+    val isGroupFormed: Boolean = false,
+    val isGroupOwner: Boolean = false,
+    val groupOwnerIp: String = "",
+    val groupNetworkName: String = "",
+    val groupPassphrase: String = "",
+    val connectedPeerAddress: String? = null,
+    val connectedPeerName: String? = null,
+    val peers: List<WifiDirectPeer> = emptyList(),
+    val statusMessage: String = "Tap Scan to find nearby phones via Wi-Fi Direct (no router needed)"
+)
+

@@ -22,7 +22,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
@@ -62,10 +64,13 @@ import com.example.R
 import com.example.core.common.FormatUtils
 import com.example.core.model.Playlist
 import com.example.core.model.Track
+import com.example.ui.components.NativeAdCardSlot
 import com.example.ui.components.StudioCard
 import com.example.ui.components.SyncTopBar
 import com.example.ui.components.TrackArtwork
+import com.example.ui.theme.LocalSyncPartyDimens
 import com.example.ui.theme.SyncError
+import com.google.android.gms.ads.nativead.NativeAd
 import kotlinx.coroutines.flow.Flow
 
 private enum class TrackSortOption(val label: String) {
@@ -80,6 +85,8 @@ fun MusicLibraryScreen(
     tracks: List<Track>,
     playlists: List<Playlist>,
     currentTrackId: String?,
+    nativeAd: NativeAd? = null,
+    adsEnabled: Boolean = false,
     onBack: (() -> Unit)?,
     onImportAudioUris: (List<Uri>) -> Unit,
     onScanDeviceAudio: () -> Unit,
@@ -124,6 +131,8 @@ fun MusicLibraryScreen(
         }
     }
 
+    val dimens = LocalSyncPartyDimens.current
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -137,12 +146,15 @@ fun MusicLibraryScreen(
             trailing = {
                 OutlinedButton(
                     onClick = onOpenPlaylists,
-                    shape = RoundedCornerShape(12.dp),
-                    modifier = Modifier.testTag("library_open_playlists_btn")
+                    contentPadding = PaddingValues(horizontal = 10.dp),
+                    shape = RoundedCornerShape(dimens.buttonCornerRadius),
+                    modifier = Modifier
+                        .height(40.dp)
+                        .testTag("library_open_playlists_btn")
                 ) {
-                    Icon(Icons.Rounded.QueueMusic, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text("Playlists")
+                    Icon(Icons.Rounded.QueueMusic, contentDescription = null, modifier = Modifier.size(dimens.iconSize))
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text("Playlists", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
                 }
             }
         )
@@ -150,27 +162,33 @@ fun MusicLibraryScreen(
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
-                .widthIn(max = 720.dp),
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+                .widthIn(max = dimens.contentMaxWidth),
+            contentPadding = PaddingValues(horizontal = dimens.screenPadding, vertical = dimens.itemSpacing),
+            verticalArrangement = Arrangement.spacedBy(dimens.sectionSpacing)
         ) {
             // Action Row: SAF Zero-Permission Import + MediaStore Audio Scan
             item {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    horizontalArrangement = Arrangement.spacedBy(dimens.itemSpacing)
                 ) {
                     Button(
                         onClick = { safAudioPicker.launch(arrayOf("audio/*")) },
+                        contentPadding = PaddingValues(horizontal = 8.dp),
                         modifier = Modifier
                             .weight(1f)
-                            .height(48.dp)
+                            .height(dimens.buttonHeight)
                             .testTag("library_import_saf_button"),
-                        shape = RoundedCornerShape(14.dp)
+                        shape = RoundedCornerShape(dimens.buttonCornerRadius)
                     ) {
-                        Icon(Icons.Rounded.FolderOpen, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(stringResource(R.string.library_import_audio), maxLines = 1)
+                        Icon(Icons.Rounded.FolderOpen, contentDescription = null, modifier = Modifier.size(dimens.iconSize))
+                        Spacer(modifier = Modifier.width(5.dp))
+                        Text(
+                            text = stringResource(R.string.library_import_audio),
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis
+                        )
                     }
                     OutlinedButton(
                         onClick = {
@@ -186,15 +204,21 @@ fun MusicLibraryScreen(
                                 safAudioPicker.launch(arrayOf("audio/*"))
                             }
                         },
+                        contentPadding = PaddingValues(horizontal = 8.dp),
                         modifier = Modifier
                             .weight(1f)
-                            .height(48.dp)
+                            .height(dimens.buttonHeight)
                             .testTag("library_scan_device_button"),
-                        shape = RoundedCornerShape(14.dp)
+                        shape = RoundedCornerShape(dimens.buttonCornerRadius)
                     ) {
-                        Icon(Icons.Rounded.AudioFile, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(stringResource(R.string.library_scan_device), maxLines = 1)
+                        Icon(Icons.Rounded.AudioFile, contentDescription = null, modifier = Modifier.size(dimens.iconSize))
+                        Spacer(modifier = Modifier.width(5.dp))
+                        Text(
+                            text = stringResource(R.string.library_scan_device),
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis
+                        )
                     }
                 }
             }
@@ -204,31 +228,40 @@ fun MusicLibraryScreen(
                 OutlinedTextField(
                     value = searchQuery,
                     onValueChange = { searchQuery = it },
-                    placeholder = { Text(stringResource(R.string.library_search_hint)) },
+                    placeholder = { Text(stringResource(R.string.library_search_hint), maxLines = 1, overflow = TextOverflow.Ellipsis) },
                     leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
                     singleLine = true,
-                    shape = RoundedCornerShape(14.dp),
+                    shape = RoundedCornerShape(dimens.buttonCornerRadius),
                     modifier = Modifier
                         .fillMaxWidth()
                         .testTag("library_search_input")
                 )
-                Spacer(modifier = Modifier.height(8.dp))
-                Row(
+                Spacer(modifier = Modifier.height(dimens.itemSpacing))
+                LazyRow(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Icon(
-                        imageVector = Icons.Rounded.SortByAlpha,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    TrackSortOption.entries.forEach { option ->
+                    item {
+                        Icon(
+                            imageVector = Icons.Rounded.SortByAlpha,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(dimens.iconSize)
+                        )
+                    }
+                    items(TrackSortOption.entries) { option ->
                         FilterChip(
                             selected = sortOption == option,
                             onClick = { sortOption = option },
-                            label = { Text(option.label, style = MaterialTheme.typography.labelSmall) }
+                            label = {
+                                Text(
+                                    text = option.label,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
+                            }
                         )
                     }
                 }
@@ -240,21 +273,21 @@ fun MusicLibraryScreen(
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(28.dp),
+                                .padding(dimens.cardPadding + 6.dp),
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
                             Icon(
                                 imageVector = Icons.Rounded.AudioFile,
                                 contentDescription = null,
                                 tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(44.dp)
+                                modifier = Modifier.size(36.dp)
                             )
-                            Spacer(modifier = Modifier.height(12.dp))
+                            Spacer(modifier = Modifier.height(dimens.itemSpacing))
                             Text(
                                 text = if (tracks.isEmpty()) "Your Local Music Library is Empty" else "No matching tracks",
                                 style = MaterialTheme.typography.titleMedium
                             )
-                            Spacer(modifier = Modifier.height(6.dp))
+                            Spacer(modifier = Modifier.height(4.dp))
                             Text(
                                 text = "Tap 'Add Audio Files' to import MP3, AAC, M4A, or WAV songs from your phone storage.",
                                 style = MaterialTheme.typography.bodySmall,
@@ -263,75 +296,97 @@ fun MusicLibraryScreen(
                         }
                     }
                 }
+                if (adsEnabled && nativeAd != null) {
+                    item(key = "library_empty_native_ad") {
+                        NativeAdCardSlot(
+                            nativeAd = nativeAd,
+                            enabled = adsEnabled
+                        )
+                    }
+                }
             } else {
-                items(filteredTracks, key = { it.id }) { track ->
+                val nativeInsertIndex = if (filteredTracks.size >= 3) 2 else filteredTracks.lastIndex
+                itemsIndexed(filteredTracks, key = { _, t -> t.id }) { idx, track ->
                     val isCurrent = track.id == currentTrackId
-                    StudioCard(
-                        borderColor = if (isCurrent) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline.copy(alpha = 0.4f),
-                        onClick = { onPlayTrack(track, filteredTracks) },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("library_track_${track.id}")
-                    ) {
-                        Row(
+                    Column(verticalArrangement = Arrangement.spacedBy(dimens.sectionSpacing)) {
+                        StudioCard(
+                            borderColor = if (isCurrent) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline.copy(alpha = 0.4f),
+                            onClick = { onPlayTrack(track, filteredTracks) },
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(12.dp),
-                            verticalAlignment = Alignment.CenterVertically
+                                .testTag("library_track_${track.id}")
                         ) {
-                            TrackArtwork(
-                                artworkUri = track.artworkUri,
-                                contentDescription = track.title,
-                                size = 50.dp
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(dimens.cardPadding),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                TrackArtwork(
+                                    artworkUri = track.artworkUri,
+                                    contentDescription = track.title,
+                                    size = dimens.listThumbSize
+                                )
+                                Spacer(modifier = Modifier.width(10.dp))
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = track.title,
+                                        style = MaterialTheme.typography.titleSmall,
+                                        color = if (isCurrent) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Text(
+                                        text = "${track.artist} • ${track.album}",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Text(
+                                        text = "${FormatUtils.formatDuration(track.durationMs)} • ${FormatUtils.formatBytes(track.sizeBytes)}",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.secondary,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                                IconButton(
+                                    onClick = { trackForPlaylistPicker = track },
+                                    modifier = Modifier.size(40.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.PlaylistAdd,
+                                        contentDescription = "Add ${track.title} to playlist",
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                }
+                                IconButton(
+                                    onClick = { onRemoveTrack(track.id) },
+                                    modifier = Modifier.size(40.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.DeleteOutline,
+                                        contentDescription = "Remove ${track.title}",
+                                        tint = SyncError.copy(alpha = 0.8f),
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                }
+                            }
+                        }
+
+                        if (adsEnabled && nativeAd != null && idx == nativeInsertIndex) {
+                            NativeAdCardSlot(
+                                nativeAd = nativeAd,
+                                enabled = adsEnabled
                             )
-                            Spacer(modifier = Modifier.width(12.dp))
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = track.title,
-                                    style = MaterialTheme.typography.titleSmall,
-                                    color = if (isCurrent) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                                Text(
-                                    text = "${track.artist} • ${track.album}",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                                Text(
-                                    text = "${FormatUtils.formatDuration(track.durationMs)} • ${FormatUtils.formatBytes(track.sizeBytes)}",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.secondary
-                                )
-                            }
-                            IconButton(
-                                onClick = { trackForPlaylistPicker = track },
-                                modifier = Modifier.size(44.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.PlaylistAdd,
-                                    contentDescription = "Add ${track.title} to playlist",
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                            IconButton(
-                                onClick = { onRemoveTrack(track.id) },
-                                modifier = Modifier.size(44.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.DeleteOutline,
-                                    contentDescription = "Remove ${track.title}",
-                                    tint = SyncError.copy(alpha = 0.8f)
-                                )
-                            }
                         }
                     }
                 }
             }
 
-            item { Spacer(modifier = Modifier.height(76.dp)) }
+            item { Spacer(modifier = Modifier.height(dimens.bottomListSpacer)) }
         }
     }
 
@@ -376,6 +431,8 @@ fun MusicLibraryScreen(
 @Composable
 fun PlaylistScreen(
     playlists: List<Playlist>,
+    nativeAd: NativeAd? = null,
+    adsEnabled: Boolean = false,
     observePlaylistTracks: (Long) -> Flow<List<Track>>,
     onBack: () -> Unit,
     onCreatePlaylist: (String, String) -> Unit,
@@ -383,6 +440,7 @@ fun PlaylistScreen(
     onRemoveTrackFromPlaylist: (Long, String) -> Unit,
     onPlayTrack: (Track, List<Track>) -> Unit
 ) {
+    val dimens = LocalSyncPartyDimens.current
     var showCreateDialog by remember { mutableStateOf(false) }
     var selectedPlaylist by remember { mutableStateOf<Playlist?>(null) }
 
@@ -402,12 +460,15 @@ fun PlaylistScreen(
                 if (selectedPlaylist == null) {
                     Button(
                         onClick = { showCreateDialog = true },
-                        shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier.testTag("create_playlist_button")
+                        contentPadding = PaddingValues(horizontal = 10.dp),
+                        shape = RoundedCornerShape(dimens.buttonCornerRadius),
+                        modifier = Modifier
+                            .height(40.dp)
+                            .testTag("create_playlist_button")
                     ) {
-                        Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(dimens.iconSize))
                         Spacer(modifier = Modifier.width(4.dp))
-                        Text("New")
+                        Text("New", maxLines = 1, softWrap = false)
                     }
                 }
             }
@@ -419,9 +480,9 @@ fun PlaylistScreen(
             LazyColumn(
                 modifier = Modifier
                     .fillMaxSize()
-                    .widthIn(max = 720.dp),
-                contentPadding = PaddingValues(16.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                    .widthIn(max = dimens.contentMaxWidth),
+                contentPadding = PaddingValues(dimens.screenPadding),
+                verticalArrangement = Arrangement.spacedBy(dimens.itemSpacing)
             ) {
                 if (playlistTracks.isNotEmpty()) {
                     item {
@@ -429,13 +490,13 @@ fun PlaylistScreen(
                             onClick = { onPlayTrack(playlistTracks.first(), playlistTracks) },
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(48.dp)
+                                .height(dimens.buttonHeight)
                                 .testTag("play_entire_playlist_button"),
-                            shape = RoundedCornerShape(14.dp)
+                            shape = RoundedCornerShape(dimens.buttonCornerRadius)
                         ) {
-                            Icon(Icons.Rounded.PlayArrow, contentDescription = null)
+                            Icon(Icons.Rounded.PlayArrow, contentDescription = null, modifier = Modifier.size(dimens.iconSize))
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text("Play Queue (${playlistTracks.size} tracks)")
+                            Text("Play Queue (${playlistTracks.size} tracks)", maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                     }
                 }
@@ -444,9 +505,9 @@ fun PlaylistScreen(
                         StudioCard(modifier = Modifier.fillMaxWidth()) {
                             Text(
                                 text = "This playlist is empty. Open Local Music Library and tap the playlist icon next to any song to add it here.",
-                                style = MaterialTheme.typography.bodyMedium,
+                                style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(20.dp)
+                                modifier = Modifier.padding(dimens.cardPadding)
                             )
                         }
                     }
@@ -457,14 +518,14 @@ fun PlaylistScreen(
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Row(
-                                modifier = Modifier.padding(12.dp),
+                                modifier = Modifier.padding(dimens.cardPadding),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                TrackArtwork(track.artworkUri, track.title, 44.dp)
-                                Spacer(modifier = Modifier.width(12.dp))
+                                TrackArtwork(track.artworkUri, track.title, dimens.listThumbSize)
+                                Spacer(modifier = Modifier.width(10.dp))
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(track.title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                    Text(track.artist, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Text(track.artist, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 }
                                 IconButton(onClick = { onRemoveTrackFromPlaylist(currentPlaylist.id, track.id) }) {
                                     Icon(Icons.Rounded.DeleteOutline, contentDescription = "Remove from playlist", tint = SyncError)
@@ -473,14 +534,15 @@ fun PlaylistScreen(
                         }
                     }
                 }
+                item { Spacer(modifier = Modifier.height(dimens.bottomListSpacer)) }
             }
         } else {
             LazyColumn(
                 modifier = Modifier
                     .fillMaxSize()
-                    .widthIn(max = 720.dp),
-                contentPadding = PaddingValues(16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                    .widthIn(max = dimens.contentMaxWidth),
+                contentPadding = PaddingValues(dimens.screenPadding),
+                verticalArrangement = Arrangement.spacedBy(dimens.sectionSpacing)
             ) {
                 if (playlists.isEmpty()) {
                     item {
@@ -488,13 +550,13 @@ fun PlaylistScreen(
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(28.dp),
+                                    .padding(dimens.cardPadding + 6.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally
                             ) {
-                                Icon(Icons.Rounded.QueueMusic, contentDescription = null, tint = MaterialTheme.colorScheme.secondary, modifier = Modifier.size(44.dp))
-                                Spacer(modifier = Modifier.height(10.dp))
+                                Icon(Icons.Rounded.QueueMusic, contentDescription = null, tint = MaterialTheme.colorScheme.secondary, modifier = Modifier.size(36.dp))
+                                Spacer(modifier = Modifier.height(dimens.itemSpacing))
                                 Text("No Party Playlists Yet", style = MaterialTheme.typography.titleMedium)
-                                Spacer(modifier = Modifier.height(6.dp))
+                                Spacer(modifier = Modifier.height(4.dp))
                                 Text(
                                     text = "Create custom queues for house parties, road trips, or chill sessions.",
                                     style = MaterialTheme.typography.bodySmall,
@@ -512,24 +574,26 @@ fun PlaylistScreen(
                                 .testTag("playlist_card_${pl.id}")
                         ) {
                             Row(
-                                modifier = Modifier.padding(16.dp),
+                                modifier = Modifier.padding(dimens.cardPadding),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Box(
                                     modifier = Modifier
-                                        .size(48.dp)
-                                        .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.16f), RoundedCornerShape(12.dp)),
+                                        .size(dimens.listThumbSize)
+                                        .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.16f), RoundedCornerShape(10.dp)),
                                     contentAlignment = Alignment.Center
                                 ) {
-                                    Icon(Icons.Rounded.QueueMusic, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                                    Icon(Icons.Rounded.QueueMusic, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(dimens.iconSize))
                                 }
-                                Spacer(modifier = Modifier.width(12.dp))
+                                Spacer(modifier = Modifier.width(10.dp))
                                 Column(modifier = Modifier.weight(1f)) {
-                                    Text(pl.name, style = MaterialTheme.typography.titleMedium)
+                                    Text(pl.name, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                     Text(
                                         text = "${pl.trackCount} track(s)" + if (pl.description.isNotBlank()) " • ${pl.description}" else "",
                                         style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
                                     )
                                 }
                                 IconButton(onClick = { onDeletePlaylist(pl.id) }) {
@@ -539,6 +603,15 @@ fun PlaylistScreen(
                         }
                     }
                 }
+                if (adsEnabled && nativeAd != null) {
+                    item(key = "playlists_native_ad") {
+                        NativeAdCardSlot(
+                            nativeAd = nativeAd,
+                            enabled = adsEnabled
+                        )
+                    }
+                }
+                item { Spacer(modifier = Modifier.height(dimens.bottomListSpacer)) }
             }
         }
     }

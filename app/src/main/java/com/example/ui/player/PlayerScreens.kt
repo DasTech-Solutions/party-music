@@ -1,5 +1,8 @@
 package com.example.ui.player
 
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -19,12 +22,16 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.CloudUpload
 import androidx.compose.material.icons.rounded.Devices
 import androidx.compose.material.icons.rounded.LibraryMusic
 import androidx.compose.material.icons.rounded.MonitorHeart
+import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.QrCode2
+import androidx.compose.material.icons.rounded.Radio
 import androidx.compose.material.icons.rounded.Repeat
 import androidx.compose.material.icons.rounded.RepeatOne
 import androidx.compose.material.icons.rounded.Shuffle
@@ -62,12 +69,15 @@ import com.example.core.model.PartyRoom
 import com.example.core.model.PlaybackState
 import com.example.core.model.RepeatMode
 import com.example.core.model.SyncDiagnostics
+import com.example.core.model.Track
 import com.example.network.client.GuestConnectionState
+import com.example.network.client.GuestSongUploadState
 import com.example.ui.components.AnimatedSoundWave
 import com.example.ui.components.StatusPill
 import com.example.ui.components.StudioCard
 import com.example.ui.components.SyncTopBar
 import com.example.ui.components.TrackArtwork
+import com.example.ui.theme.LocalSyncPartyDimens
 import com.example.ui.theme.SyncError
 import com.example.ui.theme.SyncSuccess
 
@@ -75,6 +85,7 @@ import com.example.ui.theme.SyncSuccess
 fun HostMusicPlayerScreen(
     activeHostRoom: PartyRoom?,
     connectedDeviceCount: Int,
+    sharedGuestTracks: List<Track> = emptyList(),
     playbackState: PlaybackState,
     localVolume: Float,
     onBack: () -> Unit,
@@ -85,17 +96,25 @@ fun HostMusicPlayerScreen(
     onToggleShuffle: () -> Unit,
     onCycleRepeat: () -> Unit,
     onVolumeChange: (Float) -> Unit,
+    onPlaySharedTrack: (Track) -> Unit = {},
     onOpenLibrary: () -> Unit,
+    onOpenRadioList: () -> Unit = {},
     onOpenDevices: () -> Unit,
     onOpenQrCode: () -> Unit,
     onOpenDiagnostics: () -> Unit,
     onCloseParty: () -> Unit
 ) {
+    val dimens = LocalSyncPartyDimens.current
     var isSeeking by remember { mutableStateOf(false) }
     var seekSliderPos by remember { mutableFloatStateOf(0f) }
 
+    val isLiveRadio = playbackState.currentTrack?.id?.startsWith("radio_") == true
     val duration = playbackState.durationMs.coerceAtLeast(1L)
-    val displayedProgress = if (isSeeking) seekSliderPos else (playbackState.positionMs.toFloat() / duration.toFloat()).coerceIn(0f, 1f)
+    val displayedProgress = when {
+        isLiveRadio -> 1f
+        isSeeking -> seekSliderPos
+        else -> (playbackState.positionMs.toFloat() / duration.toFloat()).coerceIn(0f, 1f)
+    }
 
     Column(
         modifier = Modifier
@@ -135,15 +154,15 @@ fun HostMusicPlayerScreen(
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
-                .widthIn(max = 620.dp),
-            contentPadding = PaddingValues(horizontal = 24.dp, vertical = 12.dp),
+                .widthIn(max = dimens.contentMaxWidth),
+            contentPadding = PaddingValues(horizontal = dimens.screenPadding, vertical = dimens.itemSpacing),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(18.dp)
+            verticalArrangement = Arrangement.spacedBy(dimens.sectionSpacing)
         ) {
             item {
                 if (activeHostRoom != null) {
                     StatusPill(
-                        text = "MASTER CLOCK • ${activeHostRoom.hostIp} • $connectedDeviceCount LISTENER(S)",
+                        text = "MASTER • ${activeHostRoom.hostIp} • $connectedDeviceCount PHONE(S)",
                         dotColor = SyncSuccess
                     )
                 }
@@ -153,8 +172,8 @@ fun HostMusicPlayerScreen(
                 TrackArtwork(
                     artworkUri = playbackState.currentTrack?.artworkUri,
                     contentDescription = playbackState.currentTrack?.title ?: "No Track Selected",
-                    size = 248.dp,
-                    cornerRadius = 28.dp
+                    size = dimens.heroArtworkSize,
+                    cornerRadius = dimens.cardCornerRadius
                 )
             }
 
@@ -162,16 +181,16 @@ fun HostMusicPlayerScreen(
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(
                         text = playbackState.currentTrack?.title ?: "Select a Track to Start the Party",
-                        style = MaterialTheme.typography.headlineLarge,
+                        style = MaterialTheme.typography.headlineMedium,
                         textAlign = TextAlign.Center,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis
                     )
-                    Spacer(modifier = Modifier.height(4.dp))
+                    Spacer(modifier = Modifier.height(2.dp))
                     Text(
                         text = playbackState.currentTrack?.let { "${it.artist} • ${it.album}" }
-                            ?: "Import local MP3, AAC, M4A, or WAV audio files",
-                        style = MaterialTheme.typography.bodyMedium,
+                            ?: "Tap Live Radio or Local Music to start playing",
+                        style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         textAlign = TextAlign.Center,
                         maxLines = 1,
@@ -183,14 +202,14 @@ fun HostMusicPlayerScreen(
             item {
                 AnimatedSoundWave(
                     isPlaying = playbackState.isPlaying,
-                    barCount = 28,
+                    barCount = 26,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(38.dp)
+                        .height(dimens.waveHeight)
                 )
             }
 
-            // Seek Timeline
+            // Seek Timeline (or Live Radio Stream Indicator)
             item {
                 Column(modifier = Modifier.fillMaxWidth()) {
                     Slider(
@@ -203,10 +222,10 @@ fun HostMusicPlayerScreen(
                             isSeeking = false
                             onSeekTo((seekSliderPos * duration).toLong())
                         },
-                        enabled = playbackState.currentTrack != null,
+                        enabled = playbackState.currentTrack != null && !isLiveRadio,
                         colors = SliderDefaults.colors(
                             thumbColor = MaterialTheme.colorScheme.secondary,
-                            activeTrackColor = MaterialTheme.colorScheme.primary
+                            activeTrackColor = if (isLiveRadio) SyncSuccess else MaterialTheme.colorScheme.primary
                         ),
                         modifier = Modifier.testTag("host_player_seek_slider")
                     )
@@ -215,14 +234,18 @@ fun HostMusicPlayerScreen(
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Text(
-                            text = FormatUtils.formatDuration(
-                                if (isSeeking) (seekSliderPos * duration).toLong() else playbackState.positionMs
-                            ),
+                            text = if (isLiveRadio) {
+                                "LIVE RADIO"
+                            } else {
+                                FormatUtils.formatDuration(
+                                    if (isSeeking) (seekSliderPos * duration).toLong() else playbackState.positionMs
+                                )
+                            },
                             style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = if (isLiveRadio) SyncSuccess else MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         Text(
-                            text = FormatUtils.formatDuration(playbackState.durationMs),
+                            text = if (isLiveRadio) "LIVE STREAM" else FormatUtils.formatDuration(playbackState.durationMs),
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -253,13 +276,13 @@ fun HostMusicPlayerScreen(
                     IconButton(
                         onClick = onSkipPrevious,
                         modifier = Modifier
-                            .size(52.dp)
+                            .size(48.dp)
                             .testTag("host_player_prev_btn")
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.SkipPrevious,
                             contentDescription = "Previous track",
-                            modifier = Modifier.size(34.dp)
+                            modifier = Modifier.size(28.dp)
                         )
                     }
 
@@ -268,7 +291,7 @@ fun HostMusicPlayerScreen(
                         shape = CircleShape,
                         color = MaterialTheme.colorScheme.primary,
                         modifier = Modifier
-                            .size(72.dp)
+                            .size(dimens.playButtonSize)
                             .testTag("host_player_play_pause_btn")
                     ) {
                         Box(contentAlignment = Alignment.Center) {
@@ -276,7 +299,7 @@ fun HostMusicPlayerScreen(
                                 imageVector = if (playbackState.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
                                 contentDescription = if (playbackState.isPlaying) "Pause" else "Play",
                                 tint = MaterialTheme.colorScheme.onPrimary,
-                                modifier = Modifier.size(38.dp)
+                                modifier = Modifier.size(32.dp)
                             )
                         }
                     }
@@ -284,13 +307,13 @@ fun HostMusicPlayerScreen(
                     IconButton(
                         onClick = onSkipNext,
                         modifier = Modifier
-                            .size(52.dp)
+                            .size(48.dp)
                             .testTag("host_player_next_btn")
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.SkipNext,
                             contentDescription = "Next track",
-                            modifier = Modifier.size(34.dp)
+                            modifier = Modifier.size(28.dp)
                         )
                     }
 
@@ -313,11 +336,16 @@ fun HostMusicPlayerScreen(
             item {
                 StudioCard(modifier = Modifier.fillMaxWidth()) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                        modifier = Modifier.padding(horizontal = dimens.cardPadding, vertical = 4.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Icon(Icons.AutoMirrored.Rounded.VolumeUp, contentDescription = null, tint = MaterialTheme.colorScheme.secondary)
-                        Spacer(modifier = Modifier.width(10.dp))
+                        Icon(
+                            Icons.AutoMirrored.Rounded.VolumeUp,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.secondary,
+                            modifier = Modifier.size(dimens.iconSize)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
                         Slider(
                             value = localVolume,
                             onValueChange = onVolumeChange,
@@ -329,41 +357,194 @@ fun HostMusicPlayerScreen(
                 }
             }
 
-            // Queue & Room Actions
+            // Music List (Live Radio + Local Music) & Room Actions
             item {
-                Row(
+                Column(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    verticalArrangement = Arrangement.spacedBy(dimens.itemSpacing)
                 ) {
-                    OutlinedButton(
-                        onClick = onOpenLibrary,
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(48.dp)
-                            .testTag("host_player_pick_music_btn"),
-                        shape = RoundedCornerShape(14.dp)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(dimens.itemSpacing)
                     ) {
-                        Icon(Icons.Rounded.LibraryMusic, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text("Pick Music")
+                        Button(
+                            onClick = onOpenRadioList,
+                            contentPadding = PaddingValues(horizontal = 8.dp),
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(dimens.buttonHeight)
+                                .testTag("host_player_radio_btn"),
+                            shape = RoundedCornerShape(dimens.buttonCornerRadius),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = MaterialTheme.colorScheme.secondary,
+                                contentColor = MaterialTheme.colorScheme.onSecondary
+                            )
+                        ) {
+                            Icon(Icons.Rounded.Radio, contentDescription = null, modifier = Modifier.size(dimens.iconSize))
+                            Spacer(modifier = Modifier.width(5.dp))
+                            Text(
+                                text = stringResource(R.string.host_radio_music_list),
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        OutlinedButton(
+                            onClick = onOpenLibrary,
+                            contentPadding = PaddingValues(horizontal = 8.dp),
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(dimens.buttonHeight)
+                                .testTag("host_player_pick_music_btn"),
+                            shape = RoundedCornerShape(dimens.buttonCornerRadius)
+                        ) {
+                            Icon(Icons.Rounded.LibraryMusic, contentDescription = null, modifier = Modifier.size(dimens.iconSize))
+                            Spacer(modifier = Modifier.width(5.dp))
+                            Text("Local Music", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+                        }
                     }
                     if (activeHostRoom != null) {
                         OutlinedButton(
                             onClick = onCloseParty,
+                            contentPadding = PaddingValues(horizontal = 10.dp),
                             modifier = Modifier
-                                .weight(1f)
-                                .height(48.dp)
+                                .fillMaxWidth()
+                                .height(dimens.buttonHeight)
                                 .testTag("host_player_close_party_btn"),
-                            shape = RoundedCornerShape(14.dp),
+                            shape = RoundedCornerShape(dimens.buttonCornerRadius),
                             colors = ButtonDefaults.outlinedButtonColors(contentColor = SyncError)
                         ) {
-                            Text(stringResource(R.string.party_close_room))
+                            Text(
+                                text = stringResource(R.string.party_close_room),
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis
+                            )
                         }
                     }
                 }
             }
 
-            item { Spacer(modifier = Modifier.height(32.dp)) }
+            // Friends-Shared Songs Card (100% Offline Guest-to-Host uploads)
+            if (sharedGuestTracks.isNotEmpty()) {
+                item {
+                    StudioCard(
+                        borderColor = MaterialTheme.colorScheme.secondary.copy(alpha = 0.5f),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("host_shared_guest_tracks_card")
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(dimens.cardPadding),
+                            verticalArrangement = Arrangement.spacedBy(dimens.itemSpacing)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.MusicNote,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.secondary,
+                                    modifier = Modifier.size(dimens.iconSize)
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = "Shared by Friends (${sharedGuestTracks.size})",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = MaterialTheme.colorScheme.secondary,
+                                    modifier = Modifier.weight(1f),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                StatusPill(text = "TAP TO PLAY", dotColor = SyncSuccess)
+                            }
+                            sharedGuestTracks.forEach { track ->
+                                val isCurrent = playbackState.currentTrack?.id == track.id
+                                Surface(
+                                    onClick = { onPlaySharedTrack(track) },
+                                    shape = RoundedCornerShape(dimens.buttonCornerRadius),
+                                    color = if (isCurrent) {
+                                        MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)
+                                    } else {
+                                        MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)
+                                    },
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .testTag("host_shared_track_${track.id}")
+                                ) {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(horizontal = 10.dp, vertical = 8.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(
+                                                text = track.title,
+                                                style = MaterialTheme.typography.titleSmall,
+                                                color = if (isCurrent) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                            val durLabel = if (track.durationMs > 0L) " • ${FormatUtils.formatDuration(track.durationMs)}" else ""
+                                            Text(
+                                                text = "${track.artist}$durLabel",
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
+                                        Spacer(modifier = Modifier.width(8.dp))
+                                        Surface(
+                                            shape = CircleShape,
+                                            color = MaterialTheme.colorScheme.primary.copy(alpha = 0.18f),
+                                            modifier = Modifier.size(34.dp)
+                                        ) {
+                                            Box(contentAlignment = Alignment.Center) {
+                                                Icon(
+                                                    imageVector = if (isCurrent && playbackState.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                                                    contentDescription = "Play ${track.title}",
+                                                    tint = MaterialTheme.colorScheme.primary,
+                                                    modifier = Modifier.size(dimens.iconSize)
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            } else if (activeHostRoom != null && playbackState.currentTrack == null) {
+                item {
+                    StudioCard(
+                        borderColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(dimens.cardPadding),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.CloudUpload,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.secondary,
+                                modifier = Modifier.size(dimens.iconSize)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = "No songs on this phone? Any friend in the party can tap \"Send Song to Party\" to share their MP3 offline!",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
+            }
+
+            item { Spacer(modifier = Modifier.height(dimens.bottomListSpacer)) }
         }
     }
 }
@@ -374,15 +555,27 @@ fun ListenerMusicPlayerScreen(
     playbackState: PlaybackState,
     diagnostics: SyncDiagnostics,
     localVolume: Float,
+    uploadState: GuestSongUploadState = GuestSongUploadState.Idle,
     onBack: () -> Unit,
     onVolumeChange: (Float) -> Unit,
+    onSendSongToHost: (Uri) -> Unit = {},
     onForceResync: () -> Unit,
     onOpenDiagnostics: () -> Unit,
     onLeaveParty: () -> Unit
 ) {
+    val dimens = LocalSyncPartyDimens.current
     val connected = guestState as? GuestConnectionState.Connected
     val duration = playbackState.durationMs.coerceAtLeast(1L)
     val progress = (playbackState.positionMs.toFloat() / duration.toFloat()).coerceIn(0f, 1f)
+
+    // Zero-permission SAF audio picker for 100% offline Guest-to-Host song sharing
+    val songPickerLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri: Uri? ->
+        if (uri != null) {
+            onSendSongToHost(uri)
+        }
+    }
 
     Column(
         modifier = Modifier
@@ -412,10 +605,10 @@ fun ListenerMusicPlayerScreen(
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
-                .widthIn(max = 620.dp),
-            contentPadding = PaddingValues(horizontal = 24.dp, vertical = 12.dp),
+                .widthIn(max = dimens.contentMaxWidth),
+            contentPadding = PaddingValues(horizontal = dimens.screenPadding, vertical = dimens.itemSpacing),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(18.dp)
+            verticalArrangement = Arrangement.spacedBy(dimens.sectionSpacing)
         ) {
             item {
                 val badgeText = when (guestState) {
@@ -436,8 +629,8 @@ fun ListenerMusicPlayerScreen(
                 TrackArtwork(
                     artworkUri = null,
                     contentDescription = playbackState.currentTrack?.title ?: "Waiting for Host Track",
-                    size = 240.dp,
-                    cornerRadius = 28.dp
+                    size = dimens.heroArtworkSize,
+                    cornerRadius = dimens.cardCornerRadius
                 )
             }
 
@@ -445,17 +638,20 @@ fun ListenerMusicPlayerScreen(
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(
                         text = playbackState.currentTrack?.title ?: "Waiting for Host to Play Music…",
-                        style = MaterialTheme.typography.headlineLarge,
+                        style = MaterialTheme.typography.headlineMedium,
                         textAlign = TextAlign.Center,
-                        maxLines = 2
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
                     )
-                    Spacer(modifier = Modifier.height(4.dp))
+                    Spacer(modifier = Modifier.height(2.dp))
                     Text(
                         text = playbackState.currentTrack?.artist
                             ?: "Host controls track selection & timeline",
-                        style = MaterialTheme.typography.bodyMedium,
+                        style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        textAlign = TextAlign.Center
+                        textAlign = TextAlign.Center,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
             }
@@ -463,22 +659,23 @@ fun ListenerMusicPlayerScreen(
             item {
                 AnimatedSoundWave(
                     isPlaying = playbackState.isPlaying,
-                    barCount = 26,
+                    barCount = 24,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(38.dp)
+                        .height(dimens.waveHeight)
                 )
             }
 
             // Read-only Host-driven progress bar (Listeners cannot seek Host timeline)
             item {
+                val isLiveRadio = playbackState.currentTrack?.id?.startsWith("radio_") == true
                 Column(modifier = Modifier.fillMaxWidth()) {
                     LinearProgressIndicator(
-                        progress = { progress },
+                        progress = { if (isLiveRadio) 1f else progress },
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(6.dp),
-                        color = MaterialTheme.colorScheme.secondary
+                        color = if (isLiveRadio) SyncSuccess else MaterialTheme.colorScheme.secondary
                     )
                     Spacer(modifier = Modifier.height(6.dp))
                     Row(
@@ -486,17 +683,21 @@ fun ListenerMusicPlayerScreen(
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Text(
-                            text = FormatUtils.formatDuration(playbackState.positionMs),
+                            text = if (isLiveRadio) "LIVE RADIO" else FormatUtils.formatDuration(playbackState.positionMs),
                             style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = if (isLiveRadio) SyncSuccess else MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         Text(
-                            text = "Speed ${String.format(java.util.Locale.US, "%.3fx", playbackState.playbackSpeed)} • Buf ${diagnostics.bufferLevelPercent}%",
+                            text = if (isLiveRadio) {
+                                "Host Relay • Buf ${diagnostics.bufferLevelPercent}%"
+                            } else {
+                                "Speed ${String.format(java.util.Locale.US, "%.3fx", playbackState.playbackSpeed)} • Buf ${diagnostics.bufferLevelPercent}%"
+                            },
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.secondary
                         )
                         Text(
-                            text = FormatUtils.formatDuration(playbackState.durationMs),
+                            text = if (isLiveRadio) "LIVE" else FormatUtils.formatDuration(playbackState.durationMs),
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -507,7 +708,7 @@ fun ListenerMusicPlayerScreen(
             // Personal Local Volume Slider (Only affects this phone's speaker)
             item {
                 StudioCard(modifier = Modifier.fillMaxWidth()) {
-                    Column(modifier = Modifier.padding(16.dp)) {
+                    Column(modifier = Modifier.padding(dimens.cardPadding)) {
                         Text(
                             text = stringResource(R.string.player_personal_volume),
                             style = MaterialTheme.typography.titleSmall
@@ -518,8 +719,13 @@ fun ListenerMusicPlayerScreen(
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.AutoMirrored.Rounded.VolumeUp, contentDescription = null, tint = MaterialTheme.colorScheme.secondary)
-                            Spacer(modifier = Modifier.width(10.dp))
+                            Icon(
+                                Icons.AutoMirrored.Rounded.VolumeUp,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.secondary,
+                                modifier = Modifier.size(dimens.iconSize)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
                             Slider(
                                 value = localVolume,
                                 onValueChange = onVolumeChange,
@@ -532,36 +738,161 @@ fun ListenerMusicPlayerScreen(
                 }
             }
 
-            item {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    Button(
-                        onClick = onForceResync,
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(50.dp)
-                            .testTag("listener_force_resync_btn"),
-                        shape = RoundedCornerShape(14.dp)
-                    ) {
-                        Icon(Icons.Rounded.Sync, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(stringResource(R.string.player_resync))
+            // Offline Guest-to-Host Song Share Card (works even if Host phone has zero local music)
+            if (connected != null) {
+                item {
+                    val isUploading = uploadState is GuestSongUploadState.Uploading
+                    val borderTint = when (uploadState) {
+                        is GuestSongUploadState.Uploaded -> SyncSuccess.copy(alpha = 0.55f)
+                        is GuestSongUploadState.Failed -> SyncError.copy(alpha = 0.55f)
+                        else -> MaterialTheme.colorScheme.secondary.copy(alpha = 0.45f)
                     }
-                    OutlinedButton(
-                        onClick = onLeaveParty,
+                    StudioCard(
+                        borderColor = borderTint,
                         modifier = Modifier
-                            .weight(1f)
-                            .height(50.dp)
-                            .testTag("listener_leave_party_btn"),
-                        shape = RoundedCornerShape(14.dp),
-                        colors = ButtonDefaults.outlinedButtonColors(contentColor = SyncError)
+                            .fillMaxWidth()
+                            .testTag("listener_send_song_card")
                     ) {
-                        Text(stringResource(R.string.party_leave_room))
+                        Column(
+                            modifier = Modifier.padding(dimens.cardPadding),
+                            verticalArrangement = Arrangement.spacedBy(dimens.itemSpacing)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(
+                                    imageVector = when (uploadState) {
+                                        is GuestSongUploadState.Uploaded -> Icons.Rounded.CheckCircle
+                                        else -> Icons.Rounded.CloudUpload
+                                    },
+                                    contentDescription = null,
+                                    tint = when (uploadState) {
+                                        is GuestSongUploadState.Uploaded -> SyncSuccess
+                                        is GuestSongUploadState.Failed -> SyncError
+                                        else -> MaterialTheme.colorScheme.secondary
+                                    },
+                                    modifier = Modifier.size(dimens.iconSize + 2.dp)
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = when (uploadState) {
+                                            is GuestSongUploadState.Uploading ->
+                                                "Sending to Host (${(uploadState.progress * 100).toInt()}%)…"
+                                            is GuestSongUploadState.Uploaded ->
+                                                "Sent to Host!"
+                                            is GuestSongUploadState.Failed ->
+                                                "Send Failed"
+                                            GuestSongUploadState.Idle ->
+                                                "Send Song to Party"
+                                        },
+                                        style = MaterialTheme.typography.titleSmall,
+                                        color = when (uploadState) {
+                                            is GuestSongUploadState.Uploaded -> SyncSuccess
+                                            is GuestSongUploadState.Failed -> SyncError
+                                            else -> MaterialTheme.colorScheme.onSurface
+                                        }
+                                    )
+                                    Text(
+                                        text = when (uploadState) {
+                                            is GuestSongUploadState.Uploading -> uploadState.trackTitle
+                                            is GuestSongUploadState.Uploaded ->
+                                                "'${uploadState.trackTitle}' is ready on Host's phone — Host can play it for everyone."
+                                            is GuestSongUploadState.Failed -> uploadState.message
+                                            GuestSongUploadState.Idle ->
+                                                "Share an MP3/M4A/WAV from your phone to Host offline so all phones play it together."
+                                        },
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
+
+                            if (uploadState is GuestSongUploadState.Uploading) {
+                                LinearProgressIndicator(
+                                    progress = { uploadState.progress.coerceIn(0f, 1f) },
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(6.dp),
+                                    color = MaterialTheme.colorScheme.secondary
+                                )
+                            } else {
+                                Button(
+                                    onClick = { songPickerLauncher.launch(arrayOf("audio/*")) },
+                                    enabled = !isUploading,
+                                    contentPadding = PaddingValues(horizontal = 10.dp),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(dimens.buttonHeight)
+                                        .testTag("listener_send_song_button"),
+                                    shape = RoundedCornerShape(dimens.buttonCornerRadius),
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = MaterialTheme.colorScheme.secondary,
+                                        contentColor = MaterialTheme.colorScheme.onSecondary
+                                    )
+                                ) {
+                                    Icon(Icons.Rounded.CloudUpload, contentDescription = null, modifier = Modifier.size(dimens.iconSize))
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text(
+                                        text = if (uploadState is GuestSongUploadState.Uploaded) "Send Another Song" else "Send Song to Party",
+                                        maxLines = 1,
+                                        softWrap = false,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
             }
+
+            item {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(dimens.itemSpacing)
+                ) {
+                    Button(
+                        onClick = onForceResync,
+                        contentPadding = PaddingValues(horizontal = 8.dp),
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(dimens.buttonHeight)
+                            .testTag("listener_force_resync_btn"),
+                        shape = RoundedCornerShape(dimens.buttonCornerRadius)
+                    ) {
+                        Icon(Icons.Rounded.Sync, contentDescription = null, modifier = Modifier.size(dimens.iconSize))
+                        Spacer(modifier = Modifier.width(5.dp))
+                        Text(
+                            text = stringResource(R.string.player_resync),
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    OutlinedButton(
+                        onClick = onLeaveParty,
+                        contentPadding = PaddingValues(horizontal = 8.dp),
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(dimens.buttonHeight)
+                            .testTag("listener_leave_party_btn"),
+                        shape = RoundedCornerShape(dimens.buttonCornerRadius),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = SyncError)
+                    ) {
+                        Text(
+                            text = stringResource(R.string.party_leave_room),
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+            }
+
+            item { Spacer(modifier = Modifier.height(dimens.bottomListSpacer)) }
         }
     }
 }

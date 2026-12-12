@@ -28,6 +28,7 @@ object PartyProtocol {
     const val TYPE_KICKED = "KICKED"
     const val TYPE_ROOM_CLOSED = "ROOM_CLOSED"
     const val TYPE_MASTER_VOLUME = "MASTER_VOLUME"
+    const val TYPE_PREFETCH_TRACK = "PREFETCH_TRACK"
     const val TYPE_DISCOVERY_BEACON = "SYNCPARTY_BEACON"
 
     private val secureRandom = SecureRandom()
@@ -97,6 +98,17 @@ object PartyProtocol {
     fun encodeMasterVolume(volumeNormalized: Float): String = JSONObject().apply {
         put("type", TYPE_MASTER_VOLUME)
         put("volume", volumeNormalized.coerceIn(0f, 1f))
+    }.toString()
+
+    fun encodePrefetchTrack(
+        trackId: String,
+        trackTitle: String,
+        streamPath: String
+    ): String = JSONObject().apply {
+        put("type", TYPE_PREFETCH_TRACK)
+        put("trackId", trackId)
+        put("title", trackTitle)
+        put("streamPath", streamPath)
     }.toString()
 
     fun encodeClientTelemetry(

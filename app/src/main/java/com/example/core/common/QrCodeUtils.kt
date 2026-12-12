@@ -16,11 +16,16 @@ object QrCodeUtils {
         val json = JSONObject().apply {
             put("code", room.roomCode)
             put("ip", room.hostIp)
+            if (room.secondaryHostIp.isNotBlank() && room.secondaryHostIp != room.hostIp) {
+                put("altIp", room.secondaryHostIp)
+            }
             put("cPort", room.controlPort)
             put("sPort", room.streamPort)
             put("uPort", room.udpSyncPort)
             put("token", room.sessionToken)
-            put("ssid", room.hotspotSsid)
+            put("ssid", room.hotspotSsid.trim().removeSurrounding("\""))
+            put("pass", room.hotspotPassword)
+            put("sec", room.hotspotSecurityType.ifBlank { "wpa2" })
             put("name", room.roomName)
         }
         return PREFIX + json.toString()
@@ -31,23 +36,55 @@ object QrCodeUtils {
             val cleaned = raw.trim()
             if (!cleaned.startsWith(PREFIX)) return null
             val json = JSONObject(cleaned.removePrefix(PREFIX))
-            val code = json.optString("code", "")
-            val ip = json.optString("ip", "")
-            val token = json.optString("token", "")
-            if (code.length != 6 || ip.isBlank() || token.isBlank()) return null
-            QrJoinPayload(
-                roomCode = code,
-                hostIp = ip,
+            buildPayload(
+                code = json.optString("code", ""),
+                ip = json.optString("ip", ""),
+                secondaryIp = json.optString("altIp", ""),
                 controlPort = json.optInt("cPort", 49210),
                 streamPort = json.optInt("sPort", 49211),
                 udpSyncPort = json.optInt("uPort", 49212),
-                sessionToken = token,
+                token = json.optString("token", ""),
                 ssid = json.optString("ssid", ""),
+                passphrase = json.optString("pass", ""),
+                securityType = json.optString("sec", "wpa2"),
                 roomName = json.optString("name", "SyncParty Room")
             )
         } catch (_: Exception) {
             null
         }
+    }
+
+    fun buildPayload(
+        code: String,
+        ip: String,
+        controlPort: Int,
+        streamPort: Int,
+        udpSyncPort: Int,
+        token: String,
+        ssid: String,
+        passphrase: String,
+        roomName: String,
+        securityType: String = "wpa2",
+        secondaryIp: String = ""
+    ): QrJoinPayload? {
+        val cleanCode = code.trim()
+        val cleanIp = ip.trim()
+        val cleanAltIp = secondaryIp.trim().takeIf { it != cleanIp && it != "127.0.0.1" }.orEmpty()
+        val cleanToken = token.trim()
+        if (cleanCode.length != 6 || cleanIp.isBlank() || cleanToken.isBlank()) return null
+        return QrJoinPayload(
+            roomCode = cleanCode,
+            hostIp = cleanIp,
+            secondaryHostIp = cleanAltIp,
+            controlPort = controlPort,
+            streamPort = streamPort,
+            udpSyncPort = udpSyncPort,
+            sessionToken = cleanToken,
+            ssid = ssid.trim().removeSurrounding("\""),
+            passphrase = passphrase,
+            securityType = securityType.trim().lowercase().ifBlank { "wpa2" },
+            roomName = roomName.ifBlank { "SyncParty Room" }
+        )
     }
 
     fun generateQrBitmap(content: String, sizePx: Int = 512): Bitmap? {

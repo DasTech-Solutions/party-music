@@ -55,6 +55,7 @@ import com.example.R
 import com.example.core.model.PartyRole
 import com.example.core.model.PlaybackState
 import com.example.core.model.Track
+import com.example.ui.theme.LocalSyncPartyDimens
 import kotlin.math.abs
 import kotlin.math.sin
 
@@ -65,10 +66,11 @@ fun SyncTopBar(
     onBack: (() -> Unit)? = null,
     trailing: @Composable (() -> Unit)? = null
 ) {
+    val dimens = LocalSyncPartyDimens.current
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 12.dp),
+            .padding(horizontal = dimens.screenPadding, vertical = dimens.topBarVerticalPadding),
         verticalAlignment = Alignment.CenterVertically
     ) {
         if (onBack != null) {
@@ -84,12 +86,12 @@ fun SyncTopBar(
                     tint = MaterialTheme.colorScheme.onBackground
                 )
             }
-            Spacer(modifier = Modifier.width(6.dp))
+            Spacer(modifier = Modifier.width(4.dp))
         }
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = title,
-                style = MaterialTheme.typography.headlineMedium,
+                style = MaterialTheme.typography.titleLarge,
                 color = MaterialTheme.colorScheme.onBackground,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
@@ -105,7 +107,7 @@ fun SyncTopBar(
             }
         }
         if (trailing != null) {
-            Spacer(modifier = Modifier.width(8.dp))
+            Spacer(modifier = Modifier.width(6.dp))
             trailing()
         }
     }
@@ -119,11 +121,12 @@ fun StudioCard(
     onClick: (() -> Unit)? = null,
     content: @Composable () -> Unit
 ) {
+    val dimens = LocalSyncPartyDimens.current
     Surface(
         modifier = modifier.then(
             if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier
         ),
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(dimens.cardCornerRadius),
         color = containerColor,
         border = BorderStroke(1.dp, borderColor),
         tonalElevation = 2.dp
@@ -145,13 +148,13 @@ fun StatusPill(
         border = BorderStroke(1.dp, dotColor.copy(alpha = 0.45f))
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
+            horizontalArrangement = Arrangement.spacedBy(5.dp)
         ) {
             Box(
                 modifier = Modifier
-                    .size(7.dp)
+                    .size(6.dp)
                     .clip(CircleShape)
                     .background(dotColor)
             )
@@ -159,7 +162,9 @@ fun StatusPill(
                 text = text,
                 style = MaterialTheme.typography.labelSmall,
                 color = dotColor,
-                maxLines = 1
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis
             )
         }
     }
@@ -170,7 +175,7 @@ fun TrackArtwork(
     artworkUri: String?,
     contentDescription: String,
     size: Dp,
-    cornerRadius: Dp = 14.dp,
+    cornerRadius: Dp = 12.dp,
     modifier: Modifier = Modifier
 ) {
     val shape = RoundedCornerShape(cornerRadius)
@@ -252,30 +257,31 @@ fun MiniPlayerBar(
     modifier: Modifier = Modifier
 ) {
     val track: Track = playbackState.currentTrack ?: return
+    val dimens = LocalSyncPartyDimens.current
     Surface(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 12.dp, vertical = 6.dp)
+            .padding(horizontal = dimens.screenPadding, vertical = 4.dp)
             .clickable(onClick = onOpenPlayer)
             .testTag("mini_player_bar"),
-        shape = RoundedCornerShape(18.dp),
+        shape = RoundedCornerShape(dimens.cardCornerRadius),
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)),
-        tonalElevation = 6.dp
+        tonalElevation = 4.dp
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 10.dp),
+                .padding(horizontal = 10.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             TrackArtwork(
                 artworkUri = track.artworkUri,
                 contentDescription = track.title,
-                size = 44.dp,
-                cornerRadius = 10.dp
+                size = 38.dp,
+                cornerRadius = 9.dp
             )
-            Spacer(modifier = Modifier.width(12.dp))
+            Spacer(modifier = Modifier.width(10.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = track.title,
@@ -310,7 +316,7 @@ fun MiniPlayerBar(
                     imageVector = Icons.Rounded.GraphicEq,
                     contentDescription = "Synced audio active",
                     tint = MaterialTheme.colorScheme.secondary,
-                    modifier = Modifier.padding(end = 8.dp)
+                    modifier = Modifier.padding(end = 6.dp)
                 )
             }
         }

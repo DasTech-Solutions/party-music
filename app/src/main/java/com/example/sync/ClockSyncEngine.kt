@@ -41,6 +41,22 @@ class ClockSyncEngine(private val maxSamples: Int = 12) {
     var jitterMs: Long = 0L
         private set
 
+    @Volatile
+    var hasSyncLock: Boolean = false
+        private set
+
+    /**
+     * Immediately seeds an approximate clock offset from TCP AUTH_OK hostTimeMs before the first
+     * UDP NTP reply arrives, preventing wild boot-clock seeks when joining a live song.
+     */
+    @Synchronized
+    fun seedInitialOffset(hostMonotonicMs: Long, localMonotonicMs: Long) {
+        if (samples.isEmpty() && hostMonotonicMs > 0L) {
+            estimatedOffsetMs = hostMonotonicMs - localMonotonicMs
+            hasSyncLock = true
+        }
+    }
+
     @Synchronized
     fun recordSample(t1ClientSend: Long, t2HostRecv: Long, t3HostSend: Long, t4ClientRecv: Long): ClockSample {
         val rtt = ((t4ClientRecv - t1ClientSend) - (t3HostSend - t2HostRecv)).coerceAtLeast(0L)
@@ -57,8 +73,15 @@ class ClockSyncEngine(private val maxSamples: Int = 12) {
         val bestHalfCount = ((sortedByRtt.size + 1) / 2).coerceAtLeast(1)
         val bestHalf = sortedByRtt.take(bestHalfCount)
 
-        estimatedOffsetMs = bestHalf.map { it.offsetMs }.sorted()[bestHalf.size / 2]
+        val candidateMedian = bestHalf.map { it.offsetMs }.sorted()[bestHalf.size / 2]
+        estimatedOffsetMs = if (samples.size <= 3 || abs(candidateMedian - estimatedOffsetMs) > 60L) {
+            candidateMedian
+        } else {
+            // Smooth small Wi-Fi jitter to avoid oscillating playback speed
+            ((estimatedOffsetMs * 2L) + candidateMedian) / 3L
+        }
         medianRttMs = sortedByRtt[sortedByRtt.size / 2].rttMs
+        hasSyncLock = true
 
         if (samples.size >= 2) {
             val diffs = samples.zipWithNext { a, b -> abs(b.rttMs - a.rttMs) }
@@ -73,6 +96,7 @@ class ClockSyncEngine(private val maxSamples: Int = 12) {
         estimatedOffsetMs = 0L
         medianRttMs = 0L
         jitterMs = 0L
+        hasSyncLock = false
     }
 
     /** Converts a local client monotonic timestamp to estimated Host monotonic time. */
@@ -97,23 +121,27 @@ class ClockSyncEngine(private val maxSamples: Int = 12) {
     }
 
     /**
-     * Decides how a client should correct synchronization drift without harsh audio artifacts:
-     *  - |drift| <= 20ms : in-sync deadband, maintain 1.0x playback speed
-     *  - 20ms < |drift| <= 140ms : gentle pitch-preserving speed bend (0.98x..1.02x)
-     *  - |drift| > 140ms : hard seek directly to expected position
+     * Decides how a client should correct synchronization drift smoothly without audio cuts:
+     *  - |drift| < deadbandMs : locked in sync, maintain 1.0x playback speed
+     *  - deadbandMs <= |drift| <= hardSeekThresholdMs : smooth pitch-preserving speed bend (0.96x..1.04x)
+     *  - |drift| > hardSeekThresholdMs : hard seek directly to expected host timeline position
      */
     fun evaluateDriftCorrection(
         expectedPositionMs: Long,
-        actualClientPositionMs: Long
+        actualClientPositionMs: Long,
+        deadbandMs: Long = 5L,
+        hardSeekThresholdMs: Long = 320L
     ): DriftCorrectionAction {
         val driftMs = expectedPositionMs - actualClientPositionMs
         val absDrift = abs(driftMs)
         return when {
-            absDrift <= 20L -> DriftCorrectionAction.None
-            absDrift <= 140L -> {
-                // Positive drift means client is behind host -> speed up slightly
-                val delta = (driftMs / 140.0f) * 0.025f
-                val targetSpeed = (1.0f + delta).coerceIn(0.975f, 1.025f)
+            absDrift < deadbandMs -> DriftCorrectionAction.None
+            absDrift <= hardSeekThresholdMs -> {
+                // Positive drift means client is behind host -> nudge speed slightly above 1.0x
+                val proportional = (absDrift / hardSeekThresholdMs.toFloat()) * 0.04f
+                val step = proportional.coerceIn(0.005f, 0.04f)
+                val signedDelta = if (driftMs > 0L) step else -step
+                val targetSpeed = (1.0f + signedDelta).coerceIn(0.96f, 1.04f)
                 DriftCorrectionAction.AdjustPlaybackSpeed(speed = targetSpeed, driftMs = driftMs)
             }
             else -> DriftCorrectionAction.HardSeek(

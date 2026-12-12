@@ -21,6 +21,7 @@ import java.net.DatagramPacket
 import java.net.DatagramSocket
 import java.net.InetAddress
 import java.net.InetSocketAddress
+import java.net.NetworkInterface
 import java.net.SocketTimeoutException
 
 class PartyDiscoveryManager(private val context: Context) {
@@ -55,10 +56,13 @@ class PartyDiscoveryManager(private val context: Context) {
                             put("clients", clientCountProvider())
                         }.toString().toByteArray(Charsets.UTF_8)
 
-                        val targets = listOf(
-                            "255.255.255.255",
-                            computeSubnetBroadcast(room.hostIp)
-                        ).distinct()
+                        val targets = buildSet {
+                            add("255.255.255.255")
+                            if (room.hostIp != "127.0.0.1") {
+                                add(computeSubnetBroadcast(room.hostIp))
+                            }
+                            addAll(collectInterfaceBroadcastAddresses())
+                        }
 
                         for (targetIp in targets) {
                             runCatching {
@@ -109,8 +113,14 @@ class PartyDiscoveryManager(private val context: Context) {
                         val json = PartyProtocol.validateControlMessage(raw)
                         if (json != null && json.optString("type") == PartyProtocol.TYPE_DISCOVERY_BEACON) {
                             val code = json.optString("roomCode")
-                            val hostIp = json.optString("hostIp").ifBlank { packet.address.hostAddress ?: "" }
-                            if (PartyProtocol.isValidRoomCode(code) && hostIp.isNotBlank()) {
+                            val reportedIp = json.optString("hostIp").trim()
+                            val senderIp = packet.address?.hostAddress?.trim().orEmpty()
+                            val hostIp = if (senderIp.isNotBlank() && senderIp != "127.0.0.1") {
+                                senderIp
+                            } else {
+                                reportedIp
+                            }
+                            if (PartyProtocol.isValidRoomCode(code) && hostIp.isNotBlank() && hostIp != "127.0.0.1") {
                                 seen[code] = DiscoveredParty(
                                     roomCode = code,
                                     roomName = json.optString("roomName", "SyncParty Room"),
@@ -149,6 +159,19 @@ class PartyDiscoveryManager(private val context: Context) {
     private fun computeSubnetBroadcast(ip: String): String {
         val parts = ip.split('.')
         return if (parts.size == 4) "${parts[0]}.${parts[1]}.${parts[2]}.255" else "255.255.255.255"
+    }
+
+    private fun collectInterfaceBroadcastAddresses(): List<String> {
+        return runCatching {
+            NetworkInterface.getNetworkInterfaces()?.toList().orEmpty()
+                .filter { it.isUp && !it.isLoopback }
+                .flatMap { nif ->
+                    nif.interfaceAddresses.mapNotNull { ia ->
+                        ia.broadcast?.hostAddress?.takeIf { it != "127.0.0.1" && !it.contains(':') }
+                    }
+                }
+                .distinct()
+        }.getOrDefault(emptyList())
     }
 
     private fun acquireMulticastLock() {

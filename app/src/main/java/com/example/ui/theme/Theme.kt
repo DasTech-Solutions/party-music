@@ -2,13 +2,18 @@ package com.example.ui.theme
 
 import android.app.Activity
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
@@ -105,10 +110,21 @@ fun SyncPartyTheme(
         }
     }
 
-    MaterialTheme(
-        colorScheme = colorScheme,
-        typography = SyncPartyTypography,
-        shapes = SyncPartyShapes,
-        content = content
-    )
+    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        val dimens = remember(maxWidth, maxHeight) {
+            computeSyncPartyDimens(maxWidth = maxWidth, maxHeight = maxHeight)
+        }
+        val adaptiveTypography = remember(dimens.scaleFactor) {
+            scaledSyncPartyTypography(dimens.scaleFactor)
+        }
+
+        CompositionLocalProvider(LocalSyncPartyDimens provides dimens) {
+            MaterialTheme(
+                colorScheme = colorScheme,
+                typography = adaptiveTypography,
+                shapes = SyncPartyShapes,
+                content = content
+            )
+        }
+    }
 }

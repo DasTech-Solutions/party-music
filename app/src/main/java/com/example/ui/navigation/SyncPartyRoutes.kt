@@ -6,6 +6,7 @@ object SyncPartyRoutes {
     const val HOME = "home"
     const val CREATE_PARTY = "create_party"
     const val JOIN_PARTY = "join_party"
+    const val JOIN_PARTY_QUICK_SCAN = "join_party_quick_scan"
     const val HOTSPOT_SETUP = "hotspot_setup"
     const val QR_CODE = "qr_code"
     const val CONNECTED_DEVICES = "connected_devices"
